@@ -114,6 +114,11 @@
   .btn.danger.armed{background:var(--accent);color:#fff}
   .my-name{margin-top:12px;font-size:15px;line-height:1.6}
   .my-name b{font-size:18px}
+  .edit-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;padding:12px;border:2px solid var(--gold);border-radius:14px;background:var(--panel2)}
+  .edit-row[hidden]{display:none}
+  .edit-row .edit-label{font-weight:900;font-size:15px;flex:1 1 100%}
+  .edit-row input{flex:1 1 160px;min-height:52px;border-radius:13px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-size:17px;padding:0 14px;font-family:inherit}
+  .edit-row input:focus{outline:3px solid var(--felt);outline-offset:1px}
   .chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
   .chip{
     display:inline-flex;align-items:center;gap:4px;border-radius:999px;border:2px solid var(--line);
@@ -131,6 +136,13 @@
     width:36px;min-height:44px;padding:0 8px 0 0;
   }
   .chip.mine .del{color:#dcefe0}
+  .chip .edit{
+    border:none;background:transparent;color:var(--muted);font-size:15px;cursor:pointer;
+    width:36px;min-height:44px;padding:0;
+  }
+  .chip.mine .edit{color:#dcefe0}
+  .chip .edit:disabled{opacity:.35;cursor:not-allowed}
+  .chip.editing{border-color:var(--gold)}
   .chip .tag{font-size:11px;font-weight:700;opacity:.8;padding-right:2px}
   .empty{color:var(--muted);font-size:14px;line-height:1.7;margin:10px 0 0}
   /* ranking */
@@ -220,12 +232,18 @@
   <div class="grid">
     <div>
       <section class="card" aria-label="名前の登録と選択">
-        <h2><span class="ttl">あなたの名前</span> <span class="sub">登録した名前はリストに残り、次回からタップで選べます</span></h2>
+        <h2><span class="ttl">あなたの名前</span> <span class="sub">登録した名前はリストに残り、次回からタップで選べます。✎で名前を編集できます</span></h2>
         <form class="name-row" id="nameForm">
           <input id="nameInput" type="text" maxlength="16" placeholder="名前を入力（例：たろう）" autocomplete="off" aria-label="名前">
           <button class="btn" id="addNameBtn" type="submit">登録して参加</button>
         </form>
         <div class="my-name" id="myName"></div>
+        <form class="edit-row" id="editForm" hidden>
+          <span class="edit-label" id="editLabel"></span>
+          <input id="editInput" type="text" maxlength="16" autocomplete="off" aria-label="新しい名前">
+          <button class="btn" id="editSave" type="submit">保存</button>
+          <button class="btn ghost" id="editCancel" type="button">キャンセル</button>
+        </form>
         <div class="chips" id="nameChips" aria-label="登録済みの名前リスト"></div>
         <p class="empty" id="nameEmpty">まだ名前が登録されていません。上の欄から登録すると、全員の画面のリストにも表示されます。</p>
       </section>
@@ -308,6 +326,9 @@
   }
   var state = emptyState();
   var myName = null;          // この端末で選んでいる名前
+  var editingName = null;     // 編集中の登録名（編集フォームを開いている間）
+  var renamePendingOld = null; // 参加者として名前変更をホストへ送信中（応答待ち）の旧名
+  var renamePendingNew = null; // 同・新しい名前（状態が応答より先に届いても選択を保つため）
   var role = "connecting";    // connecting | host | guest | local | offline
   var myClientId = "tintiro-" + Math.random().toString(16).slice(2,10) + Date.now().toString(16).slice(-4);
   var joinedAt = Date.now();  // 入室時刻（ホスト決定に使う）
@@ -346,6 +367,8 @@
     banner:$("connBanner"), retry:$("retryBtn"), local:$("localBtn"),
     nameForm:$("nameForm"), nameInput:$("nameInput"), addName:$("addNameBtn"),
     myName:$("myName"), chips:$("nameChips"), nameEmpty:$("nameEmpty"),
+    editForm:$("editForm"), editLabel:$("editLabel"), editInput:$("editInput"),
+    editSave:$("editSave"), editCancel:$("editCancel"),
     bowl:$("bowl"), lastRoll:$("lastRoll"), roll:$("rollBtn"), reroll:$("rerollBtn"), rollNote:$("rollNote"),
     roundLabel:$("roundLabel"), winner:$("winner"), rank:$("rankList"), rankEmpty:$("rankEmpty"),
     nextRound:$("nextRoundBtn"), resetPlayers:$("resetPlayersBtn"), clearNames:$("clearNamesBtn"),
@@ -459,6 +482,22 @@
       case "removePlayer":
         state.participants = state.participants.filter(function(x){ return x.name!==a.name; });
         return {ok:true};
+      case "rename": // 登録済みの名前を編集（参加・出目・履歴も新しい名前にそろえる）
+        var oldName = String(a.oldName||"");
+        var newName = String(a.newName||"").trim().slice(0,16);
+        if(!newName) return {ok:false, reason:"名前を入力してください"};
+        if(state.names.indexOf(oldName)<0)
+          return {ok:false, reason:"その名前は見つかりません（すでに変更・削除された可能性があります）"};
+        if(newName!==oldName && state.names.indexOf(newName)>=0)
+          return {ok:false, reason:"「"+newName+"」はすでに登録されています"};
+        p = findParticipant(oldName);
+        if(p && p.owner && p.owner!==fromPeerId && isAlivePeer(p.owner))
+          return {ok:false, reason:"「"+oldName+"」は他の人が使用中です。本人が編集するか、離席してから編集してください"};
+        state.names = state.names.map(function(n){ return n===oldName ? newName : n; });
+        if(p) p.name = newName;
+        state.log.forEach(function(e){ if(e.name===oldName) e.name = newName; });
+        if(state.lastRoll && state.lastRoll.name===oldName) state.lastRoll.name = newName;
+        return {ok:true, name:newName, oldName:oldName};
       case "removeName":
         state.names = state.names.filter(function(n){ return n!==a.name; });
         state.participants = state.participants.filter(function(x){ return x.name!==a.name; });
@@ -527,19 +566,24 @@
   }
 
   /* ===== 送信 ===== */
+  // 戻り値: true=その場で完了 / "sent"=ホストへ送信済み（応答待ち） / false=できなかった
   function dispatch(action, opts){
     opts = opts || {};
     if(role==="host" || role==="local"){
       var res = applyAction(action, myClientId);
-      if(!res.ok){ if(!opts.silent) toast(res.reason||"できませんでした"); return; }
+      if(!res.ok){ if(!opts.silent) toast(res.reason||"できませんでした"); return false; }
       if(action.type==="join") myName = res.name;
       if(action.type==="release") myName = null;
+      if(action.type==="rename" && myName===action.oldName) myName = res.name;
       if(role==="host") broadcastState(); else render();
+      return true;
     } else if(role==="guest"){
       if(action.type==="release") myName = null;
       sendAction(action, opts);
+      return "sent";
     } else {
       toast("まだ部屋に接続できていません");
+      return false;
     }
   }
   // 参加者はアクションをホストへ送り、応答がなければ再送する（ホスト交代中でも届く）
@@ -568,6 +612,15 @@
             if((action.type==="roll" || action.type==="reroll") && pendingRollSeq===entry.rollSeq){
               pendingRoll = false; updateRollBtn();
             }
+            if(action.type==="rename" && renamePendingOld===action.oldName){
+              renamePendingOld = null;
+              renamePendingNew = null;
+              if(editingName===action.oldName){
+                els.editSave.disabled = false;
+                els.editSave.textContent = "保存";
+              }
+              updateRollBtn();
+            }
             if(!entry.silent) toast("送信できませんでした。通信状態を確認してください");
           }
         }, 3000);
@@ -594,9 +647,20 @@
         }, 4000);
       }
     }
+    if(msg.action==="rename" && renamePendingOld===msg.oldName){
+      renamePendingOld = null;
+      renamePendingNew = null;
+    }
     if(msg.ok && msg.action==="join"){
       myName = msg.name;
+    } else if(msg.ok && msg.action==="rename"){
+      if(myName===msg.oldName) myName = msg.name;
+      if(editingName===msg.oldName){ endEdit(); toast("名前を変更しました"); }
     } else if(!msg.ok){
+      if(msg.action==="rename" && editingName===msg.oldName){
+        els.editSave.disabled = false;
+        els.editSave.textContent = "保存";
+      }
       if(msg.action==="join" && entry && entry.silent) myName = null;
       if(msg.reason && !(entry && entry.silent)) toast(msg.reason);
     }
@@ -645,7 +709,11 @@
     sessionId = msg.sessionId;
     stateSeq = msg.seq;
     state = incoming;
+    if(animatingRoll && state.lastRoll && state.lastRoll.id===animatingRoll.id)
+      animatingRoll = state.lastRoll;
     rememberReqIds(msg.recentReqIds);
+    if(myName && myName===renamePendingOld && renamePendingNew &&
+       state.names.indexOf(renamePendingNew)>=0) myName = renamePendingNew;
     if(myName && !findParticipant(myName) && state.names.indexOf(myName)<0) myName = null;
     if(changed) render(); else updateStatus();
     maybeReclaimName();
@@ -656,13 +724,15 @@
     if(msg.reqId && appliedReqIds[msg.reqId]){
       // 再送には成功応答だけ返し、二重に実行しない
       publish(TOPIC.ack, {to:msg.from, reqId:msg.reqId, action:msg.action.type,
-                          ok:true, name:msg.action.name||"", reason:""}, 1);
+                          ok:true, name:msg.action.newName||msg.action.name||"",
+                          oldName:msg.action.oldName||"", reason:""}, 1);
       return;
     }
     var res = applyAction(msg.action, msg.from);
     if(res.ok && msg.reqId) rememberReqIds([msg.reqId]);
     publish(TOPIC.ack, {to:msg.from, reqId:msg.reqId, action:msg.action.type,
-                        ok:res.ok, name:res.name||msg.action.name||"", reason:res.reason||""}, 1);
+                        ok:res.ok, name:res.name||msg.action.name||"",
+                        oldName:res.oldName||msg.action.oldName||"", reason:res.reason||""}, 1);
     if(res.ok) broadcastState();
   }
 
@@ -903,13 +973,18 @@
 
   function renderNames(){
     var connected = (role==="host"||role==="guest"||role==="local");
+    if(editingName && state.names.indexOf(editingName)<0) endEdit();
     els.addName.disabled = !connected;
     els.nameInput.disabled = !connected;
     if(myName){
       els.myName.innerHTML = (findParticipant(myName)
         ? "あなたは <b>"+esc(myName)+"</b> として参加中です。 "
         : "あなたは <b>"+esc(myName)+"</b> を選択中です。リストの名前をタップすると参加できます。 ") +
+        (state.names.indexOf(myName)>=0
+          ? '<button type="button" class="btn ghost" id="editMyNameBtn">名前を編集</button> ' : "") +
         '<button type="button" class="btn ghost" id="switchNameBtn">名前を選び直す</button>';
+      var eb = $("editMyNameBtn");
+      if(eb) eb.addEventListener("click", function(){ startEdit(myName); });
       var sw = $("switchNameBtn");
       if(sw) sw.addEventListener("click", function(){
         dispatch({type:"release", name:myName});
@@ -928,9 +1003,10 @@
       var tag = mine ? '<span class="tag">あなた</span>'
               : taken ? '<span class="tag">使用中</span>'
               : p ? '<span class="tag">参加中</span>' : "";
-      return '<span class="chip'+(mine?" mine":"")+'">' +
+      return '<span class="chip'+(mine?" mine":"")+(name===editingName?" editing":"")+'">' +
         '<button type="button" class="pick" data-pick="'+esc(name)+'"'+(taken||!connected?" disabled":"")+">"+esc(name)+"</button>" +
         tag +
+        '<button type="button" class="edit" data-editname="'+esc(name)+'" aria-label="'+esc(name)+'を編集"'+(taken||!connected?" disabled":"")+">✎</button>" +
         '<button type="button" class="del" data-delname="'+esc(name)+'" aria-label="'+esc(name)+'をリストから削除">×</button>' +
         "</span>";
     }).join("");
@@ -940,6 +1016,11 @@
         if(name===myName && findParticipant(name)) return;
         if(myName && myName!==name) dispatch({type:"release", name:myName});
         dispatch({type:"join", name:name});
+      });
+    });
+    Array.prototype.forEach.call(els.chips.querySelectorAll("[data-editname]"), function(btn){
+      btn.addEventListener("click", function(){
+        startEdit(btn.getAttribute("data-editname"));
       });
     });
     Array.prototype.forEach.call(els.chips.querySelectorAll("[data-delname]"), function(btn){
@@ -1019,7 +1100,8 @@
     // 止めるのは自分の出目のアニメーション中だけ。他の人が振っている間も振れる。
     var animatingMine = animating && animatingRoll && myName && animatingRoll.name===myName;
     // 振り直しは確定後に自分の出目だけを振り直すボタン（目なし中は上のボタンで振り直せる）
-    var canReroll = connected && !animatingMine && !pendingRoll && !!me && me.finished;
+    var canReroll = connected && !animatingMine && !pendingRoll && !!me && me.finished &&
+                    renamePendingOld!==myName;
     els.reroll.disabled = !canReroll;
     els.reroll.textContent = canReroll ? "振り直し（自分の出目だけ）" : "振り直し";
     if(!connected){
@@ -1034,6 +1116,10 @@
       els.roll.disabled = true;
       els.roll.textContent = "送信中…";
       els.rollNote.textContent = "";
+    } else if(renamePendingOld && renamePendingOld===myName){
+      els.roll.disabled = true;
+      els.roll.textContent = "サイコロを振る";
+      els.rollNote.textContent = "名前を変更しています…";
     } else if(!myName || !me){
       els.roll.disabled = true;
       els.roll.textContent = "サイコロを振る";
@@ -1129,6 +1215,51 @@
   }
 
   /* ===== 操作 ===== */
+  function startEdit(name){
+    editingName = name;
+    els.editLabel.textContent = "「"+name+"」の名前を編集";
+    els.editInput.value = name;
+    els.editSave.disabled = false;
+    els.editSave.textContent = "保存";
+    els.editForm.hidden = false;
+    renderNames(); // 編集中のチップを強調する（編集フォーム自体は再描画されない）
+    els.editInput.focus();
+    els.editInput.select();
+  }
+  function endEdit(){
+    editingName = null;
+    els.editForm.hidden = true;
+    els.editInput.value = "";
+    els.editSave.disabled = false;
+    els.editSave.textContent = "保存";
+  }
+  els.editCancel.addEventListener("click", endEdit);
+  els.editForm.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    if(!editingName) return;
+    var oldName = editingName;
+    var newName = els.editInput.value.trim().slice(0,16);
+    if(!newName){ toast("名前を入力してください"); els.editInput.focus(); return; }
+    if(newName===oldName){ endEdit(); return; }
+    if(state.names.indexOf(newName)>=0){
+      toast("「"+newName+"」はすでに登録されています");
+      els.editInput.focus();
+      els.editInput.select();
+      return;
+    }
+    var r = dispatch({type:"rename", oldName:oldName, newName:newName});
+    if(r===true){
+      endEdit();
+      toast("名前を変更しました");
+    } else if(r==="sent"){
+      // ホストの応答が来るまでフォームを開いたまま待つ（失敗したら理由を表示して直せる）
+      renamePendingOld = oldName;
+      renamePendingNew = newName;
+      els.editSave.disabled = true;
+      els.editSave.textContent = "保存中…";
+      updateRollBtn();
+    }
+  });
   els.nameForm.addEventListener("submit", function(ev){
     ev.preventDefault();
     var name = els.nameInput.value.trim();
