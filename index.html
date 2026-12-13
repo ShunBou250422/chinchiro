@@ -217,9 +217,17 @@
   }
   .presence-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9aa79b;margin-right:5px;vertical-align:1px}
   .presence-dot.on{background:var(--ok)}
-  /* log / rules / resets */
-  .log{list-style:none;margin:0;padding:0;font-size:14px;line-height:1.9;color:var(--muted)}
-  .log b{color:var(--ink)}
+  /* reroll ranking / rules / resets */
+  .rank.reroll-rank li{grid-template-columns:40px minmax(0,1fr) auto}
+  .rank.reroll-rank .yk{grid-column:3}
+  @media(max-width:480px){
+    .rank.reroll-rank li{grid-template-columns:32px minmax(0,1fr) auto}
+  }
+  .reroll-tag{
+    display:inline-block;vertical-align:2px;margin-left:7px;padding:2px 8px;border-radius:999px;
+    background:var(--gold-bg);border:1px solid var(--gold);color:var(--gold);
+    font-size:11px;font-weight:900;line-height:1.5;white-space:nowrap;
+  }
   .rules{font-size:14px;line-height:1.85;color:var(--muted);margin:0}
   .rules b{color:var(--ink)}
   .reset-row{display:flex;flex-wrap:wrap;gap:10px}
@@ -257,7 +265,7 @@
     <div class="step"><span class="num">2</span><span><b>サイコロを振る</b><br>
       名前を選ぶと「サイコロを振る」ボタンが押せるようになります。他の人が振っている間でも、自分のサイコロを振れます。</span></div>
     <div class="step"><span class="num">3</span><span><b>結果とランキング</b><br>
-      目なしのときは合計3回まで振り直せます。役が確定した後も「振り直し」で自分の出目だけ振り直せて、全員の結果がそろうと優勝が決まります。</span></div>
+      目なしのときは合計3回まで振り直せます。役が確定した後も「振り直し」で自分の出目だけ振り直せて、振り直した人だけのランキングも表示されます。全員の結果がそろうと優勝が決まります。</span></div>
   </div>
 
   <div class="banner" id="connBanner">
@@ -309,6 +317,12 @@
         <p class="empty" id="rankEmpty">参加者がいません。名前を登録するか、リストから選んで参加してください。</p>
       </section>
 
+      <section class="card" aria-label="振り直しランキング">
+        <h2><span class="ttl">振り直しランキング</span> <span class="sub" id="rerollRoundLabel"></span></h2>
+        <ol class="rank reroll-rank" id="rerollRankList"></ol>
+        <p class="empty" id="rerollRankEmpty">まだ振り直した人はいません。役が確定した後に「振り直し」を押した人だけが、ここに表示されます。</p>
+      </section>
+
       <section class="card" aria-label="リセット">
         <h2>リセット</h2>
         <div class="reset-row">
@@ -316,13 +330,7 @@
           <button class="btn danger" id="resetPlayersBtn" type="button">参加者を全員リセット</button>
           <button class="btn danger" id="clearNamesBtn" type="button">名前リストも消す</button>
         </div>
-        <p class="empty">「次の回戦へ」は名前リストと参加者を残して出目だけ消します。参加者リセットでも名前リストは残ります。名前リストが消えるのは「名前リストも消す」か、各名前の×を押したときだけです。</p>
-      </section>
-
-      <section class="card" aria-label="出目の履歴">
-        <h2>出目の履歴</h2>
-        <ul class="log" id="logList"></ul>
-        <p class="empty" id="logEmpty">まだ誰も振っていません。</p>
+        <p class="empty">「次の回戦へ」は名前リストと参加者を残して出目だけ消し、振り直しランキングも空になります。参加者リセットでも名前リストは残ります。名前リストが消えるのは「名前リストも消す」か、各名前の×を押したときだけです。</p>
       </section>
 
       <section class="card" aria-label="役の強さ">
@@ -332,6 +340,7 @@
           <b>◯の目</b>（ペア＋残り1個、6が最強）＞ <b>目なし</b> ＞ <b>ヒフミ</b>（1・2・3）<br>
           目なしのときは、合計3回まで振り直せます。3回とも目なしなら「目なし」で確定です。
           確定した後も「振り直し」ボタンで自分の出目だけ振り直せます（投数は最初から数え直します）。
+          振り直した人は、通常のランキングとは別に「振り直しランキング」にも表示されます。
         </p>
       </section>
     </div>
@@ -433,8 +442,9 @@
     editSave:$("editSave"), editCancel:$("editCancel"),
     bowl:$("bowl"), lastRoll:$("lastRoll"), roll:$("rollBtn"), reroll:$("rerollBtn"), rollNote:$("rollNote"),
     roundLabel:$("roundLabel"), winner:$("winner"), rank:$("rankList"), rankEmpty:$("rankEmpty"),
+    rerollRoundLabel:$("rerollRoundLabel"), rerollRank:$("rerollRankList"), rerollRankEmpty:$("rerollRankEmpty"),
     nextRound:$("nextRoundBtn"), resetPlayers:$("resetPlayersBtn"), clearNames:$("clearNamesBtn"),
-    log:$("logList"), logEmpty:$("logEmpty"), toast:$("toast")
+    toast:$("toast")
   };
 
   var toastTimer = null;
@@ -683,6 +693,9 @@
                  finished:p.finished, throws:p.throws, round:state.round, reroll:!!isReroll};
     p.lastEntryId = entry.id;
     state.lastRoll = entry;
+    // 出目の履歴は画面には表示しない。旧版の端末が混ざっても壊れないよう、
+    // 状態の中だけに残し、振り直し済みかどうかの判定にも使う。
+    if(!Array.isArray(state.log)) state.log = [];
     state.log.unshift(entry);
     if(state.log.length>30) state.log.length = 30;
   }
@@ -698,7 +711,7 @@
           return {ok:false, reason:"「"+name+"」は他の人が使用中です"};
         if(state.names.indexOf(name)<0) state.names.push(name);
         if(!p){
-          p = {name:name, dice:[], yaku:"", score:null, throws:0, finished:false, owner:fromPeerId, lastEntryId:null};
+          p = {name:name, dice:[], yaku:"", score:null, throws:0, finished:false, owner:fromPeerId, lastEntryId:null, rerollCount:0};
           state.participants.push(p);
         } else {
           p.owner = fromPeerId;
@@ -720,18 +733,21 @@
         if(!p) return {ok:false, reason:"参加していません"};
         if(p.owner!==fromPeerId) return {ok:false, reason:"自分の名前を選んでから振ってください"};
         if(!p.finished) return {ok:false, reason:"確定してから振り直せます"};
+        p.rerollCount = (Number(p.rerollCount)||0) + 1;
         p.throws = 0; p.dice = []; p.yaku = ""; p.score = null; p.finished = false;
         performRoll(p, true);
         return {ok:true};
       case "nextRound":
         state.round += 1;
         state.participants.forEach(function(x){
-          x.dice=[]; x.yaku=""; x.score=null; x.throws=0; x.finished=false; x.lastEntryId=null;
+          x.dice=[]; x.yaku=""; x.score=null; x.throws=0; x.finished=false; x.lastEntryId=null; x.rerollCount=0;
         });
+        state.log = [];
         state.lastRoll = null;
         return {ok:true};
       case "resetPlayers":
         state.participants = [];
+        state.log = [];
         state.lastRoll = null;
         state.round = 1;
         return {ok:true};
@@ -744,8 +760,10 @@
         return {ok:true};
       case "removePlayer":
         state.participants = state.participants.filter(function(x){ return x.name!==a.name; });
+        if(Array.isArray(state.log))
+          state.log = state.log.filter(function(e){ return e.name!==a.name; });
         return {ok:true};
-      case "rename": // 登録済みの名前を編集（参加・出目・履歴も新しい名前にそろえる）
+      case "rename": // 登録済みの名前を編集（参加・出目・振り直し記録も新しい名前にそろえる）
         var oldName = String(a.oldName||"");
         var newName = String(a.newName||"").trim().slice(0,16);
         if(!newName) return {ok:false, reason:"名前を入力してください"};
@@ -758,7 +776,8 @@
           return {ok:false, reason:"「"+oldName+"」は他の人が使用中です。本人が編集するか、離席してから編集してください"};
         state.names = state.names.map(function(n){ return n===oldName ? newName : n; });
         if(p) p.name = newName;
-        state.log.forEach(function(e){ if(e.name===oldName) e.name = newName; });
+        if(Array.isArray(state.log))
+          state.log.forEach(function(e){ if(e.name===oldName) e.name = newName; });
         if(state.lastRoll && state.lastRoll.name===oldName) state.lastRoll.name = newName;
         return {ok:true, name:newName, oldName:oldName};
       case "reorderNames": // 登録した名前の並び順を変更（参加者の並びもそろえる）
@@ -790,6 +809,8 @@
       case "removeName":
         state.names = state.names.filter(function(n){ return n!==a.name; });
         state.participants = state.participants.filter(function(x){ return x.name!==a.name; });
+        if(Array.isArray(state.log))
+          state.log = state.log.filter(function(e){ return e.name!==a.name; });
         return {ok:true};
     }
     return {ok:false, reason:"不明な操作です"};
@@ -1350,8 +1371,7 @@
     updateStatus();
     renderNames();
     renderBowl();
-    renderRanking();
-    renderLog();
+    renderRanking(); // 振り直しランキングも一緒に描画する
   }
 
   function renderNames(){
@@ -1547,7 +1567,7 @@
       var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if(!reduced){
         // 他の人のアニメーション中でも待たずに新しい出目へ切り替える。
-        // 前の人の結果はランキングと履歴にすぐ表示されるので、誰の操作も止まらない。
+        // 前の人の結果はランキングにすぐ表示されるので、誰の操作も止まらない。
         clearInterval(animTimer);
         animating = true;
         animatingRoll = lr;
@@ -1564,7 +1584,7 @@
           if(ticks>=6){
             clearInterval(animTimer); animTimer = null;
             animating = false; animatingRoll = null;
-            renderBowl(); renderRanking(); renderLog();
+            renderBowl(); renderRanking();
           }
         }, 90);
         els.lastRoll.innerHTML = '<div class="who">'+esc(lr.name)+' さんが振っています…</div>';
@@ -1649,24 +1669,26 @@
     });
   }
 
-  function renderRanking(){
-    els.roundLabel.textContent = "第"+state.round+"回戦・参加者"+state.participants.length+"人";
-    els.rankEmpty.style.display = state.participants.length ? "none" : "";
-    var sorted = sortedParticipants();
-    var allDone = !animating && sorted.length>0 && sorted.every(function(p){ return p.finished; });
-    if(allDone){
-      var top = sorted[0].score;
-      var winners = sorted.filter(function(p){ return p.score===top; });
-      els.winner.innerHTML = '<div class="t">優勝</div><div class="n">' +
-        winners.map(function(p){ return esc(p.name); }).join("・") +
-        "（"+esc(winners[0].yaku)+"）</div>";
-      els.winner.classList.add("show");
-    } else {
-      els.winner.classList.remove("show");
-      els.winner.innerHTML = "";
+  // この回戦で確定後に「振り直し」を何回したか。
+  // 旧版のホストが振り直しを処理した場合は rerollCount が増えないため、
+  // 状態内に残っている出目記録（画面には出さない）からも数える。
+  // これにより、更新前に振り直していた人も振り直しランキングに残る。
+  function rerollCountOf(p){
+    var count = Number(p.rerollCount) || 0;
+    if(Array.isArray(state.log)){
+      var logged = 0;
+      state.log.forEach(function(e){
+        if(e && e.reroll && e.name===p.name && e.round===state.round) logged += 1;
+      });
+      if(logged > count) count = logged;
     }
+    return count;
+  }
+
+  // ランキングの行を組み立てる（通常／振り直し共通。順位は渡された並びの中で数える）
+  function rankRowsHTML(sorted, showRemove, highlightTop){
     var rankNo = 0, prevScore = null;
-    els.rank.innerHTML = sorted.map(function(p, i){
+    return sorted.map(function(p, i){
       var label;
       if(p.finished){
         if(prevScore===null || p.score!==prevScore){ rankNo = i+1; prevScore = p.score; }
@@ -1686,16 +1708,41 @@
         : "";
       var yk = rollingNow ? "…" : (p.yaku ? esc(p.yaku) : "未確定");
       if(rollingNow) label = "—";
-      return "<li"+(allDone && p.finished && p.score===sorted[0].score ? ' class="top"' : "")+">" +
+      var rc = rerollCountOf(p);
+      var tag = rc>0
+        ? '<span class="reroll-tag">振り直し'+(rc>1 ? "×"+rc : "")+"</span>"
+        : "";
+      return "<li"+(highlightTop && p.finished && sorted.length && p.score===sorted[0].score ? ' class="top"' : "")+">" +
         '<div class="no">'+label+"</div>" +
         '<div class="who"><div class="nm"><span class="presence-dot'+(online?" on":"")+'"></span>'+esc(p.name)+
-          (p.name===myName ? "（あなた）" : "")+"</div>" +
+          (p.name===myName ? "（あなた）" : "")+tag+"</div>" +
           '<div class="st">'+st+(online?"":"・離席中（名前を選ぶと続きから振れます）")+"</div></div>" +
         '<div class="dice">'+diceHtml+"</div>" +
         '<div class="yk">'+yk+"</div>" +
-        '<button type="button" class="rm" data-remove="'+esc(p.name)+'" aria-label="'+esc(p.name)+'を参加者から外す">×</button>' +
+        (showRemove
+          ? '<button type="button" class="rm" data-remove="'+esc(p.name)+'" aria-label="'+esc(p.name)+'を参加者から外す">×</button>'
+          : "") +
         "</li>";
     }).join("");
+  }
+
+  function renderRanking(){
+    els.roundLabel.textContent = "第"+state.round+"回戦・参加者"+state.participants.length+"人";
+    els.rankEmpty.style.display = state.participants.length ? "none" : "";
+    var sorted = sortedParticipants();
+    var allDone = !animating && sorted.length>0 && sorted.every(function(p){ return p.finished; });
+    if(allDone){
+      var top = sorted[0].score;
+      var winners = sorted.filter(function(p){ return p.score===top; });
+      els.winner.innerHTML = '<div class="t">優勝</div><div class="n">' +
+        winners.map(function(p){ return esc(p.name); }).join("・") +
+        "（"+esc(winners[0].yaku)+"）</div>";
+      els.winner.classList.add("show");
+    } else {
+      els.winner.classList.remove("show");
+      els.winner.innerHTML = "";
+    }
+    els.rank.innerHTML = rankRowsHTML(sorted, true, allDone);
     Array.prototype.forEach.call(els.rank.querySelectorAll("[data-remove]"), function(btn){
       btn.addEventListener("click", function(){
         armConfirm(btn, function(){
@@ -1705,16 +1752,19 @@
         });
       });
     });
+    renderRerollRanking(sorted);
   }
 
-  function renderLog(){
-    var entries = (animating && animatingRoll)
-      ? state.log.filter(function(e){ return e.id!==animatingRoll.id; })
-      : state.log;
-    els.logEmpty.style.display = entries.length ? "none" : "";
-    els.log.innerHTML = entries.slice(0,10).map(function(e){
-      return "<li>第"+e.round+"回戦 <b>"+esc(e.name)+"</b>："+e.dice.join("・")+" → <b>"+esc(e.yaku)+"</b>（"+e.throws+"投目"+(e.reroll?"・振り直し":"")+"）</li>";
-    }).join("");
+  // 振り直しランキング：この回戦で確定後に「振り直し」をした人だけを、
+  // その人たちの中での順位で表示する（通常のランキングの並びをそのまま絞り込む）。
+  function renderRerollRanking(sortedAll){
+    var rerolled = sortedAll.filter(function(p){ return rerollCountOf(p) > 0; });
+    els.rerollRoundLabel.textContent =
+      "第"+state.round+"回戦・振り直し"+rerolled.length+"人";
+    els.rerollRankEmpty.style.display = rerolled.length ? "none" : "";
+    var allDone = !animating && rerolled.length>0 &&
+      rerolled.every(function(p){ return p.finished; });
+    els.rerollRank.innerHTML = rankRowsHTML(rerolled, false, allDone);
   }
 
   /* ===== 操作 ===== */
