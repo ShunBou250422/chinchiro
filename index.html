@@ -318,11 +318,16 @@
   var appliedOrder = [];
   var pending = {};           // reqId -> {action, tries, timer, silent}
   var pendingRoll = false;
+  var pendingRollBaseline = 0; // 送信時点の最新出目ID（自分の結果が届いたか判定する）
+  var pendingRollThrows = 0;   // 送信時点の自分の投数
+  var pendingRollSeq = 0;
   var lastPresenceSent = 0;
   var lastHostStateSent = 0;
   var lastReclaimAt = 0;
   var seenRollId = 0;
   var animating = false;
+  var animatingRoll = null; // 丼でアニメーション中の出目（誰のものかを区別する）
+  var animTimer = null;
 
   /* ===== DOM ===== */
   function $(id){ return document.getElementById(id); }
@@ -517,9 +522,17 @@
   // 参加者はアクションをホストへ送り、応答がなければ再送する（ホスト交代中でも届く）
   function sendAction(action, opts){
     var reqId = myClientId + "-" + Date.now().toString(36) + "-" + Math.random().toString(16).slice(2,8);
-    var entry = { action:action, tries:0, silent:!!opts.silent, timer:null };
+    var entry = { action:action, tries:0, silent:!!opts.silent, timer:null, rollSeq:0 };
     pending[reqId] = entry;
-    if(action.type==="roll"){ pendingRoll = true; updateRollBtn(); }
+    if(action.type==="roll"){
+      pendingRoll = true;
+      pendingRollSeq += 1;
+      entry.rollSeq = pendingRollSeq;
+      pendingRollBaseline = state.lastRoll ? state.lastRoll.id : 0;
+      var me0 = myParticipant();
+      pendingRollThrows = me0 ? me0.throws : 0;
+      updateRollBtn();
+    }
     var attempt = function(){
       if(!pending[reqId]) return;
       entry.tries += 1;
@@ -528,7 +541,9 @@
         entry.timer = setTimeout(function(){
           if(pending[reqId]){
             delete pending[reqId];
-            if(action.type==="roll"){ pendingRoll = false; updateRollBtn(); }
+            if(action.type==="roll" && pendingRollSeq===entry.rollSeq){
+              pendingRoll = false; updateRollBtn();
+            }
             if(!entry.silent) toast("送信できませんでした。通信状態を確認してください");
           }
         }, 3000);
@@ -542,7 +557,19 @@
     if(!msg || msg.to!==myClientId) return;
     var entry = pending[msg.reqId];
     if(entry){ clearTimeout(entry.timer); delete pending[msg.reqId]; }
-    if(msg.action==="roll") pendingRoll = false;
+    if(msg.action==="roll" && entry && pendingRollSeq===entry.rollSeq){
+      if(!msg.ok){
+        pendingRoll = false;
+      } else {
+        // 成功応答が状態より先に届いても、自分の出目が反映されるまでは
+        // 送信中のままにして二重に振れないようにする（反映時に解除）。
+        // 万一状態が届かなくても固まらないよう、少し待って解除する。
+        var seq = entry.rollSeq;
+        setTimeout(function(){
+          if(pendingRoll && pendingRollSeq===seq){ pendingRoll = false; updateRollBtn(); }
+        }, 4000);
+      }
+    }
     if(msg.ok && msg.action==="join"){
       myName = msg.name;
     } else if(!msg.ok){
@@ -905,19 +932,33 @@
   function renderBowl(){
     var lr = state.lastRoll;
     var dice = lr ? lr.dice : [2,5,3];
-    if(lr && lr.id!==seenRollId && !animating){
+    if(!lr && animating){
+      // リセットされたらアニメーションも止める
+      clearInterval(animTimer); animTimer = null;
+      animating = false; animatingRoll = null;
+    }
+    if(lr && lr.id!==seenRollId){
       seenRollId = lr.id;
       var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if(!reduced){
+        // 他の人のアニメーション中でも待たずに新しい出目へ切り替える。
+        // 前の人の結果はランキングと履歴にすぐ表示されるので、誰の操作も止まらない。
+        clearInterval(animTimer);
         animating = true;
+        animatingRoll = lr;
         var ticks = 0;
-        var iv = setInterval(function(){
+        var rollId = lr.id;
+        animTimer = setInterval(function(){
+          if(!animatingRoll || animatingRoll.id!==rollId){
+            clearInterval(animTimer); animTimer = null;
+            return;
+          }
           ticks++;
           var fake = [1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];
           els.bowl.innerHTML = fake.map(function(v){ return dieHTML(v,false,true); }).join("");
           if(ticks>=6){
-            clearInterval(iv);
-            animating = false;
+            clearInterval(animTimer); animTimer = null;
+            animating = false; animatingRoll = null;
             renderBowl(); renderRanking(); renderLog();
           }
         }, 90);
@@ -942,12 +983,21 @@
 
   function updateRollBtn(){
     var me = myParticipant();
+    // 自分の出目が状態に反映されたら送信中を解除する
+    // （他の人の出目で上書きされていても、自分の投数が増えていれば反映済み）
+    if(pendingRoll && ((state.lastRoll && myName && state.lastRoll.name===myName &&
+                         state.lastRoll.id!==pendingRollBaseline) ||
+                        (me && me.throws>pendingRollThrows))){
+      pendingRoll = false;
+    }
     var connected = (role==="host"||role==="guest"||role==="local");
+    // 止めるのは自分の出目のアニメーション中だけ。他の人が振っている間も振れる。
+    var animatingMine = animating && animatingRoll && myName && animatingRoll.name===myName;
     if(!connected){
       els.roll.disabled = true;
       els.roll.textContent = "サイコロを振る";
       els.rollNote.textContent = "部屋に接続中です…";
-    } else if(animating){
+    } else if(animatingMine){
       els.roll.disabled = true;
       els.roll.textContent = "振っています…";
       els.rollNote.textContent = "";
@@ -966,7 +1016,8 @@
     } else {
       els.roll.disabled = false;
       els.roll.textContent = me.throws>0 ? "振り直す（あと"+(MAX_THROWS-me.throws)+"回）" : "サイコロを振る";
-      els.rollNote.textContent = myName+" さんの番です（"+(me.throws+1)+"投目）";
+      els.rollNote.textContent = myName+" さんの番です（"+(me.throws+1)+"投目）" +
+        (animating ? "／他の人が振っている間でも振れます" : "");
     }
   }
 
@@ -1005,7 +1056,8 @@
         label = "—";
       }
       var online = !!p.owner && (role==="local" ? p.owner===myClientId : isAlivePeer(p.owner));
-      var rollingNow = animating && state.lastRoll && state.lastRoll.name===p.name;
+      var rollingNow = animating && animatingRoll && animatingRoll.name===p.name &&
+                       state.lastRoll && state.lastRoll.id===animatingRoll.id;
       var st = rollingNow ? "振っています…"
              : p.finished ? "確定（"+p.throws+"投）"
              : p.throws>0 ? "目なし・あと"+(MAX_THROWS-p.throws)+"回振り直し可"
@@ -1037,7 +1089,9 @@
   }
 
   function renderLog(){
-    var entries = animating ? state.log.slice(1) : state.log;
+    var entries = (animating && animatingRoll)
+      ? state.log.filter(function(e){ return e.id!==animatingRoll.id; })
+      : state.log;
     els.logEmpty.style.display = entries.length ? "none" : "";
     els.log.innerHTML = entries.slice(0,10).map(function(e){
       return "<li>第"+e.round+"回戦 <b>"+esc(e.name)+"</b>："+e.dice.join("・")+" → <b>"+esc(e.yaku)+"</b>（"+e.throws+"投目）</li>";
@@ -1057,6 +1111,8 @@
     if(!myName) return;
     els.roll.disabled = true;
     dispatch({type:"roll", name:myName});
+    // 失敗時や他の人のアニメーション中でも、ボタン状態を正しく戻す
+    updateRollBtn();
   });
 
   // 誤操作防止：1回目で「本当に？」に変わり、もう1回押すと実行
