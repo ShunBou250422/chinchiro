@@ -1,0 +1,1107 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>チンチロランキング（同期版）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js"></script>
+<style>
+  :root{
+    --bg:#dce8dc; --bg2:#c9dcc9; --panel:#f4f8f1; --panel2:#e7f0e2;
+    --ink:#1d2b20; --muted:#5a6d5d; --line:#b9cdb4;
+    --felt:#2e6b4f; --felt-dark:#1f4d37; --accent:#c93a2e; --accent-ink:#fff;
+    --gold:#b9821e; --gold-bg:#f7e8c3; --ok:#2e7d4f;
+    --die:#fffdf6; --pip:#22302a; --shadow:0 10px 28px rgba(31,77,55,.18);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101a13; --bg2:#0b130d; --panel:#1a281d; --panel2:#223327;
+      --ink:#e8f2e6; --muted:#a3b8a4; --line:#35503c;
+      --felt:#256048; --felt-dark:#173f2d; --accent:#e05244;
+      --gold:#e0aa3e; --gold-bg:#3a2f14; --ok:#5fc98a;
+      --die:#f7f3e6; --pip:#22302a; --shadow:0 10px 28px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    background:radial-gradient(120% 90% at 50% 0%, var(--bg) 0%, var(--bg2) 100%);
+    min-height:100vh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px;margin-bottom:6px}
+  h1{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:clamp(28px,6vw,42px);margin:0;letter-spacing:.02em}
+  h1 .aka{color:var(--accent)}
+  .status{
+    display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;
+    background:var(--panel);border:1px solid var(--line);font-weight:700;font-size:14px;min-height:36px;
+  }
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--gold);flex:none}
+  .dot.on{background:var(--ok)}
+  .dot.off{background:var(--accent)}
+  .lead{color:var(--muted);margin:4px 0 18px;line-height:1.7;font-size:15px}
+  .lead b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:860px){.grid{grid-template-columns:1.05fr .95fr;align-items:start}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+  .card + .card{margin-top:16px}
+  h2{font-family:"Zen Maru Gothic",sans-serif;font-size:19px;margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+  h2 .ttl{white-space:nowrap}
+  h2 .sub{font-family:"Zen Kaku Gothic New",sans-serif;font-size:13px;color:var(--muted);font-weight:500}
+  /* bowl */
+  .bowl-zone{
+    background:radial-gradient(90% 90% at 50% 38%, var(--felt) 0%, var(--felt-dark) 78%);
+    border-radius:18px;padding:22px 14px 18px;text-align:center;color:#eef7ee;
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.08), inset 0 -18px 34px rgba(0,0,0,.28);
+  }
+  .bowl{
+    width:min(300px,78vw);aspect-ratio:1;margin:0 auto;border-radius:50%;
+    background:radial-gradient(circle at 50% 42%, #fdfaf0 0%, #f0e7cf 62%, #d9c99e 88%, #bfa878 100%);
+    box-shadow:inset 0 14px 28px rgba(120,95,40,.35), inset 0 -8px 18px rgba(120,95,40,.30), 0 14px 26px rgba(0,0,0,.35);
+    display:flex;align-items:center;justify-content:center;gap:12px;position:relative;
+  }
+  .bowl::after{content:"";position:absolute;inset:9%;border-radius:50%;border:2px solid rgba(160,130,70,.35);pointer-events:none}
+  .die{
+    width:62px;height:62px;border-radius:14px;background:var(--die);position:relative;flex:none;
+    box-shadow:0 5px 12px rgba(60,45,10,.35), inset 0 0 0 1px rgba(0,0,0,.06);
+  }
+  .die.small{width:34px;height:34px;border-radius:8px;box-shadow:0 2px 5px rgba(60,45,10,.25)}
+  .pip{position:absolute;width:19%;height:19%;border-radius:50%;background:var(--pip);transform:translate(-50%,-50%)}
+  .die .pip.one{width:42%;height:42%;background:var(--accent)}
+  .die.rolling{animation:shake .12s infinite alternate}
+  @keyframes shake{from{transform:translateY(-3px) rotate(-5deg)}to{transform:translateY(3px) rotate(5deg)}}
+  @media (prefers-reduced-motion: reduce){.die.rolling{animation:none}}
+  .last-roll{min-height:58px;margin-top:14px}
+  .last-roll .who{font-size:14px;opacity:.85}
+  .last-roll .yaku{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:30px;line-height:1.25}
+  .last-roll .hint{font-size:14px;opacity:.85;line-height:1.6;padding-top:8px}
+  .roll-btn{
+    margin-top:8px;width:min(340px,100%);min-height:60px;border:none;border-radius:16px;cursor:pointer;
+    background:var(--accent);color:var(--accent-ink);font-family:"Zen Maru Gothic",sans-serif;
+    font-size:22px;font-weight:900;letter-spacing:.06em;box-shadow:0 8px 20px rgba(0,0,0,.30);
+  }
+  .roll-btn:disabled{background:#8a958c;box-shadow:none;cursor:not-allowed;opacity:.75}
+  .roll-note{font-size:13px;opacity:.85;margin-top:9px;min-height:18px}
+  /* name entry */
+  .name-row{display:flex;gap:10px;flex-wrap:wrap}
+  .name-row input{
+    flex:1 1 180px;min-height:52px;border-radius:13px;border:2px solid var(--line);
+    background:var(--panel2);color:var(--ink);font-size:17px;padding:0 14px;font-family:inherit;
+  }
+  .name-row input:focus{outline:3px solid var(--felt);outline-offset:1px}
+  button{font-family:inherit}
+  .btn{
+    min-height:52px;padding:0 20px;border-radius:13px;border:none;cursor:pointer;
+    background:var(--felt);color:#fff;font-weight:900;font-size:16px;
+  }
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);min-height:44px;font-size:14px;padding:0 14px}
+  .btn.danger{background:transparent;color:var(--accent);border:2px solid var(--accent);min-height:44px;font-size:14px;padding:0 14px}
+  .btn.danger.armed{background:var(--accent);color:#fff}
+  .my-name{margin-top:12px;font-size:15px;line-height:1.6}
+  .my-name b{font-size:18px}
+  .chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+  .chip{
+    display:inline-flex;align-items:center;gap:4px;border-radius:999px;border:2px solid var(--line);
+    background:var(--panel2);overflow:hidden;min-height:44px;
+  }
+  .chip .pick{
+    border:none;background:transparent;color:var(--ink);font-weight:700;font-size:16px;
+    padding:8px 6px 8px 16px;min-height:44px;cursor:pointer;
+  }
+  .chip .pick:disabled{opacity:.45;cursor:not-allowed}
+  .chip.mine{border-color:var(--felt);background:var(--felt);color:#fff}
+  .chip.mine .pick{color:#fff}
+  .chip .del{
+    border:none;background:transparent;color:var(--muted);font-size:16px;cursor:pointer;
+    width:36px;min-height:44px;padding:0 8px 0 0;
+  }
+  .chip.mine .del{color:#dcefe0}
+  .chip .tag{font-size:11px;font-weight:700;opacity:.8;padding-right:2px}
+  .empty{color:var(--muted);font-size:14px;line-height:1.7;margin:10px 0 0}
+  /* ranking */
+  .winner{
+    display:none;background:var(--gold-bg);border:2px solid var(--gold);border-radius:16px;
+    padding:14px 16px;margin-bottom:14px;text-align:center;
+  }
+  .winner.show{display:block}
+  .winner .t{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:24px;color:var(--gold)}
+  .winner .n{font-weight:900;font-size:19px;margin-top:2px}
+  ol.rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+  .rank li{
+    display:grid;align-items:center;gap:4px 10px;background:var(--panel2);
+    grid-template-columns:40px minmax(0,1fr) auto 36px;
+    border:1px solid var(--line);border-radius:15px;padding:10px 12px;min-height:64px;
+  }
+  .rank .no{grid-row:1 / span 2}
+  .rank .who{grid-column:2}
+  .rank .dice{grid-column:2}
+  .rank .yk{grid-column:3;grid-row:1 / span 2}
+  .rank .rm{grid-column:4;grid-row:1 / span 2}
+  .rank li.top{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+  .rank .no{
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:20px;width:40px;flex:none;text-align:center;
+  }
+  .rank .no small{display:block;font-size:10px;color:var(--muted);font-weight:700}
+  .rank .who{min-width:0}
+  .rank .who .nm{font-weight:900;font-size:17px;overflow-wrap:anywhere}
+  .rank .who .st{font-size:12.5px;color:var(--muted);margin-top:1px}
+  .rank .dice{display:flex;gap:5px;flex:none}
+  .rank .yk{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:17px;text-align:right;min-width:76px}
+  .rank .yk small{display:block;font-family:"Zen Kaku Gothic New",sans-serif;font-weight:500;font-size:11.5px;color:var(--muted)}
+  .rank .rm{
+    border:none;background:transparent;color:var(--muted);font-size:18px;cursor:pointer;
+    width:36px;min-height:44px;flex:none;padding:0;
+  }
+  @media(max-width:480px){
+    .rank li{gap:8px;padding:10px}
+    .rank .no{width:32px;font-size:18px}
+    .rank .yk{min-width:64px;font-size:15px}
+    .die{width:54px;height:54px}
+  }
+  .presence-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9aa79b;margin-right:5px;vertical-align:1px}
+  .presence-dot.on{background:var(--ok)}
+  /* log / rules / resets */
+  .log{list-style:none;margin:0;padding:0;font-size:14px;line-height:1.9;color:var(--muted)}
+  .log b{color:var(--ink)}
+  .rules{font-size:14px;line-height:1.85;color:var(--muted);margin:0}
+  .rules b{color:var(--ink)}
+  .reset-row{display:flex;flex-wrap:wrap;gap:10px}
+  .banner{
+    display:none;border:2px solid var(--gold);background:var(--gold-bg);border-radius:16px;
+    padding:14px 16px;margin-bottom:16px;line-height:1.7;font-size:15px;
+  }
+  .banner.show{display:block}
+  .banner .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .toast{
+    position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--panel);
+    padding:12px 20px;border-radius:999px;font-weight:700;font-size:15px;opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;z-index:20;max-width:92vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>チンチロ<span class="aka">ランキング</span></h1>
+    <span class="status" id="status"><span class="dot" id="statusDot"></span><span id="statusText">部屋に接続中…</span></span>
+  </header>
+  <p class="lead">
+    同じリンクを開いた全員が、<b>自動で同じ部屋</b>に入ります。最初に入った人がホストになり、
+    2番目以降の人はそのまま参加できます。全員が退出すると部屋は自動で閉じます。ダウンロードは不要です。
+    同期には外部の公開接続サービス（EMQXの公開MQTTブローカー）を使うため、名前はニックネームで登録してください。
+  </p>
+
+  <div class="banner" id="connBanner">
+    <b>同期に接続できませんでした。</b><br>
+    通信環境を確認して再接続するか、この端末だけで遊べます（この端末だけの場合は他の人と同期しません）。
+    <div class="row">
+      <button class="btn" id="retryBtn" type="button">再接続を試す</button>
+      <button class="btn ghost" id="localBtn" type="button">この端末だけで遊ぶ</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <section class="card" aria-label="名前の登録と選択">
+        <h2><span class="ttl">あなたの名前</span> <span class="sub">登録した名前はリストに残り、次回からタップで選べます</span></h2>
+        <form class="name-row" id="nameForm">
+          <input id="nameInput" type="text" maxlength="16" placeholder="名前を入力（例：たろう）" autocomplete="off" aria-label="名前">
+          <button class="btn" id="addNameBtn" type="submit">登録して参加</button>
+        </form>
+        <div class="my-name" id="myName"></div>
+        <div class="chips" id="nameChips" aria-label="登録済みの名前リスト"></div>
+        <p class="empty" id="nameEmpty">まだ名前が登録されていません。上の欄から登録すると、全員の画面のリストにも表示されます。</p>
+      </section>
+
+      <section class="card" aria-label="サイコロ">
+        <div class="bowl-zone">
+          <div class="bowl" id="bowl" aria-label="丼の中のサイコロ"></div>
+          <div class="last-roll" id="lastRoll"></div>
+          <button class="roll-btn" id="rollBtn" type="button" disabled>サイコロを振る</button>
+          <div class="roll-note" id="rollNote"></div>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card" aria-label="ランキング">
+        <h2><span class="ttl">ランキング</span> <span class="sub" id="roundLabel"></span></h2>
+        <div class="winner" id="winner"></div>
+        <ol class="rank" id="rankList"></ol>
+        <p class="empty" id="rankEmpty">参加者がいません。名前を登録するか、リストから選んで参加してください。</p>
+      </section>
+
+      <section class="card" aria-label="リセット">
+        <h2>リセット</h2>
+        <div class="reset-row">
+          <button class="btn" id="nextRoundBtn" type="button">次の回戦へ（結果だけリセット）</button>
+          <button class="btn danger" id="resetPlayersBtn" type="button">参加者を全員リセット</button>
+          <button class="btn danger" id="clearNamesBtn" type="button">名前リストも消す</button>
+        </div>
+        <p class="empty">「次の回戦へ」は名前リストと参加者を残して出目だけ消します。参加者リセットでも名前リストは残ります。</p>
+      </section>
+
+      <section class="card" aria-label="出目の履歴">
+        <h2>出目の履歴</h2>
+        <ul class="log" id="logList"></ul>
+        <p class="empty" id="logEmpty">まだ誰も振っていません。</p>
+      </section>
+
+      <section class="card" aria-label="役の強さ">
+        <h2>役の強さ</h2>
+        <p class="rules">
+          <b>ピンゾロ</b>（1・1・1）＞ <b>ゾロ目</b>（6が最強）＞ <b>シゴロ</b>（4・5・6）＞
+          <b>◯の目</b>（ペア＋残り1個、6が最強）＞ <b>目なし</b> ＞ <b>ヒフミ</b>（1・2・3）<br>
+          目なしのときは、合計3回まで振り直せます。3回とも目なしなら「目なし」で確定です。
+        </p>
+      </section>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+  /* ===== 定数 ===== */
+  // 同期には外部の公開接続サービス（EMQXの公開MQTTブローカー）を使う。
+  // 全員が同じリンクから同じトピックに入り、最初に入った人がホストになる。
+  // 状態はホストが保持して配信し、誰もいなくなれば何も残らず部屋は閉じる。
+  var BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
+  var TOPIC_BASE = "tintiro/9d4f7a2c6e81b305/";
+  var TOPIC = {
+    presence: TOPIC_BASE + "presence",
+    hello: TOPIC_BASE + "hello",
+    state: TOPIC_BASE + "state",
+    action: TOPIC_BASE + "action",
+    ack: TOPIC_BASE + "ack"
+  };
+  var MAX_THROWS = 3;
+  var HEARTBEAT_MS = 1200;   // 在室を知らせる間隔
+  var PEER_TIMEOUT_MS = 5000; // これ以上音信がなければ退出とみなす
+  var DISCOVERY_MS = 1800;   // 入室時に既存の参加者を確認する待ち時間
+  var HOST_STATE_MS = 3500;  // ホストが状態を定期配信する間隔
+
+  /* ===== 状態（ホストが保持し、全員へ同期） ===== */
+  function emptyState(){
+    return { names:[], participants:[], log:[], lastRoll:null, round:1, presence:1 };
+  }
+  var state = emptyState();
+  var myName = null;          // この端末で選んでいる名前
+  var role = "connecting";    // connecting | host | guest | local | offline
+  var myClientId = "tintiro-" + Math.random().toString(16).slice(2,10) + Date.now().toString(16).slice(-4);
+  var joinedAt = Date.now();  // 入室時刻（ホスト決定に使う）
+  var mqttClient = null;
+  var connected = false;
+  var everConnected = false;
+  var disconnectedAt = 0;
+  var hiddenAt = 0;
+  var discoveryDone = false;
+  var discoveryTimer = null;
+  var connectDeadline = null;
+  var peers = {};             // clientId -> {joinedAt, lastSeen}
+  var sessionId = null;
+  var stateSeq = 0;
+  var candidateState = null;  // {msg, receivedAt} 直近に受けたホストの状態
+  var appliedReqIds = {};     // 処理済みアクション（再送の二重実行防止）
+  var appliedOrder = [];
+  var pending = {};           // reqId -> {action, tries, timer, silent}
+  var pendingRoll = false;
+  var lastPresenceSent = 0;
+  var lastHostStateSent = 0;
+  var lastReclaimAt = 0;
+  var seenRollId = 0;
+  var animating = false;
+
+  /* ===== DOM ===== */
+  function $(id){ return document.getElementById(id); }
+  var els = {
+    statusDot:$("statusDot"), statusText:$("statusText"),
+    banner:$("connBanner"), retry:$("retryBtn"), local:$("localBtn"),
+    nameForm:$("nameForm"), nameInput:$("nameInput"), addName:$("addNameBtn"),
+    myName:$("myName"), chips:$("nameChips"), nameEmpty:$("nameEmpty"),
+    bowl:$("bowl"), lastRoll:$("lastRoll"), roll:$("rollBtn"), rollNote:$("rollNote"),
+    roundLabel:$("roundLabel"), winner:$("winner"), rank:$("rankList"), rankEmpty:$("rankEmpty"),
+    nextRound:$("nextRoundBtn"), resetPlayers:$("resetPlayersBtn"), clearNames:$("clearNamesBtn"),
+    log:$("logList"), logEmpty:$("logEmpty"), toast:$("toast")
+  };
+
+  var toastTimer = null;
+  function toast(msg){
+    els.toast.textContent = msg;
+    els.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ els.toast.classList.remove("show"); }, 2600);
+  }
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  /* ===== チンチロ判定 ===== */
+  function judge(dice){
+    var d = dice.slice().sort(function(a,b){return a-b;});
+    if(d[0]===1 && d[1]===1 && d[2]===1) return {yaku:"ピンゾロ", score:100, menashi:false};
+    if(d[0]===d[1] && d[1]===d[2]) return {yaku:d[0]+"のゾロ目", score:90+d[0], menashi:false};
+    if(d[0]===4 && d[1]===5 && d[2]===6) return {yaku:"シゴロ", score:80, menashi:false};
+    if(d[0]===1 && d[1]===2 && d[2]===3) return {yaku:"ヒフミ", score:-10, menashi:false};
+    if(d[0]===d[1]) return {yaku:d[2]+"の目", score:10+d[2], menashi:false};
+    if(d[1]===d[2]) return {yaku:d[0]+"の目", score:10+d[0], menashi:false};
+    return {yaku:"目なし", score:0, menashi:true};
+  }
+
+  /* ===== アクション適用（ホスト／ローカルでのみ実行） ===== */
+  function findParticipant(name){
+    for(var i=0;i<state.participants.length;i++)
+      if(state.participants[i].name===name) return state.participants[i];
+    return null;
+  }
+  // 戻り値: {ok, reason}
+  function applyAction(a, fromPeerId){
+    var p, name;
+    switch(a.type){
+      case "join": // 名前登録＋参加（リストにあれば選択）
+        name = String(a.name||"").trim().slice(0,16);
+        if(!name) return {ok:false, reason:"名前を入力してください"};
+        p = findParticipant(name);
+        if(p && p.owner && p.owner!==fromPeerId && isAlivePeer(p.owner))
+          return {ok:false, reason:"「"+name+"」は他の人が使用中です"};
+        if(state.names.indexOf(name)<0) state.names.push(name);
+        if(!p){
+          p = {name:name, dice:[], yaku:"", score:null, throws:0, finished:false, owner:fromPeerId};
+          state.participants.push(p);
+        } else {
+          p.owner = fromPeerId;
+        }
+        return {ok:true, name:name};
+      case "release": // 名前を選び直す（参加と結果は残る）
+        p = findParticipant(a.name);
+        if(p && p.owner===fromPeerId) p.owner = null;
+        return {ok:true};
+      case "roll":
+        p = findParticipant(a.name);
+        if(!p) return {ok:false, reason:"参加していません"};
+        if(p.owner!==fromPeerId) return {ok:false, reason:"自分の名前を選んでから振ってください"};
+        if(p.finished) return {ok:false, reason:"すでに確定しています"};
+        var dice = [1+Math.floor(Math.random()*6), 1+Math.floor(Math.random()*6), 1+Math.floor(Math.random()*6)];
+        var j = judge(dice);
+        p.dice = dice; p.throws += 1;
+        if(j.menashi && p.throws < MAX_THROWS){
+          p.yaku = "目なし"; p.score = null; p.finished = false;
+        } else {
+          p.yaku = j.yaku; p.score = j.score; p.finished = true;
+        }
+        var entry = {id:Date.now()+Math.random(), name:p.name, dice:dice, yaku:p.yaku,
+                     finished:p.finished, throws:p.throws, round:state.round};
+        state.lastRoll = entry;
+        state.log.unshift(entry);
+        if(state.log.length>30) state.log.length = 30;
+        return {ok:true};
+      case "nextRound":
+        state.round += 1;
+        state.participants.forEach(function(x){
+          x.dice=[]; x.yaku=""; x.score=null; x.throws=0; x.finished=false;
+        });
+        state.lastRoll = null;
+        return {ok:true};
+      case "resetPlayers":
+        state.participants = [];
+        state.lastRoll = null;
+        state.round = 1;
+        return {ok:true};
+      case "clearNames":
+        state.names = [];
+        state.participants = [];
+        state.log = [];
+        state.lastRoll = null;
+        state.round = 1;
+        return {ok:true};
+      case "removePlayer":
+        state.participants = state.participants.filter(function(x){ return x.name!==a.name; });
+        return {ok:true};
+      case "removeName":
+        state.names = state.names.filter(function(n){ return n!==a.name; });
+        state.participants = state.participants.filter(function(x){ return x.name!==a.name; });
+        return {ok:true};
+    }
+    return {ok:false, reason:"不明な操作です"};
+  }
+
+  /* ===== 同期（MQTTブローカー経由） ===== */
+  function isAlivePeer(id){
+    if(!id) return false;
+    if(id===myClientId) return true;
+    var p = peers[id];
+    return !!p && (Date.now()-p.lastSeen <= PEER_TIMEOUT_MS);
+  }
+  function alivePeerIds(){
+    var now = Date.now(), ids = [myClientId];
+    Object.keys(peers).forEach(function(id){
+      if(id!==myClientId && now-peers[id].lastSeen <= PEER_TIMEOUT_MS) ids.push(id);
+    });
+    return ids;
+  }
+  function peerJoinedAt(id){
+    return id===myClientId ? joinedAt : (peers[id] ? peers[id].joinedAt : Infinity);
+  }
+  // 一番最初に入った人がホスト。全員が同じ在室情報から同じ結論を出す。
+  function electedHostId(){
+    var ids = alivePeerIds(), best = ids[0];
+    ids.forEach(function(id){
+      var ja = peerJoinedAt(id), jb = peerJoinedAt(best);
+      if(ja<jb || (ja===jb && id<best)) best = id;
+    });
+    return best;
+  }
+  function touchPeer(id, joined){
+    if(!id || id===myClientId) return;
+    if(peers[id]){
+      peers[id].lastSeen = Date.now();
+      if(joined) peers[id].joinedAt = joined;
+    } else {
+      peers[id] = { joinedAt: joined || Date.now(), lastSeen: Date.now() };
+    }
+  }
+  function publish(topic, obj, qos){
+    if(!mqttClient) return;
+    try{ mqttClient.publish(topic, JSON.stringify(obj), {qos:qos||0}); }catch(e){}
+  }
+  function sendPresence(){
+    lastPresenceSent = Date.now();
+    publish(TOPIC.presence, {clientId:myClientId, joinedAt:joinedAt}, 0);
+  }
+  function broadcastState(renderToo){
+    state.presence = alivePeerIds().length;
+    stateSeq += 1;
+    lastHostStateSent = Date.now();
+    publish(TOPIC.state, {
+      sessionId:sessionId, hostId:myClientId, hostJoinedAt:joinedAt,
+      seq:stateSeq, state:state, recentReqIds:appliedOrder.slice(-30)
+    }, 1);
+    if(renderToo===false) updateStatus(); else render();
+  }
+  function rememberReqIds(ids){
+    (ids||[]).forEach(function(id){
+      if(id && !appliedReqIds[id]){ appliedReqIds[id] = true; appliedOrder.push(id); }
+    });
+  }
+
+  /* ===== 送信 ===== */
+  function dispatch(action, opts){
+    opts = opts || {};
+    if(role==="host" || role==="local"){
+      var res = applyAction(action, myClientId);
+      if(!res.ok){ if(!opts.silent) toast(res.reason||"できませんでした"); return; }
+      if(action.type==="join") myName = res.name;
+      if(action.type==="release") myName = null;
+      if(role==="host") broadcastState(); else render();
+    } else if(role==="guest"){
+      if(action.type==="release") myName = null;
+      sendAction(action, opts);
+    } else {
+      toast("まだ部屋に接続できていません");
+    }
+  }
+  // 参加者はアクションをホストへ送り、応答がなければ再送する（ホスト交代中でも届く）
+  function sendAction(action, opts){
+    var reqId = myClientId + "-" + Date.now().toString(36) + "-" + Math.random().toString(16).slice(2,8);
+    var entry = { action:action, tries:0, silent:!!opts.silent, timer:null };
+    pending[reqId] = entry;
+    if(action.type==="roll"){ pendingRoll = true; updateRollBtn(); }
+    var attempt = function(){
+      if(!pending[reqId]) return;
+      entry.tries += 1;
+      publish(TOPIC.action, {reqId:reqId, from:myClientId, action:action}, 1);
+      if(entry.tries>=4){
+        entry.timer = setTimeout(function(){
+          if(pending[reqId]){
+            delete pending[reqId];
+            if(action.type==="roll"){ pendingRoll = false; updateRollBtn(); }
+            if(!entry.silent) toast("送信できませんでした。通信状態を確認してください");
+          }
+        }, 3000);
+      } else {
+        entry.timer = setTimeout(attempt, 2500);
+      }
+    };
+    attempt();
+  }
+  function handleAck(msg){
+    if(!msg || msg.to!==myClientId) return;
+    var entry = pending[msg.reqId];
+    if(entry){ clearTimeout(entry.timer); delete pending[msg.reqId]; }
+    if(msg.action==="roll") pendingRoll = false;
+    if(msg.ok && msg.action==="join"){
+      myName = msg.name;
+    } else if(!msg.ok){
+      if(msg.action==="join" && entry && entry.silent) myName = null;
+      if(msg.reason && !(entry && entry.silent)) toast(msg.reason);
+    }
+    render();
+  }
+  // 自分の名前の所有が切れていたら取り戻す（再接続・復帰時）
+  function maybeReclaimName(force){
+    if(role!=="guest" || !myName || !connected) return;
+    var p = findParticipant(myName);
+    if(!p || p.owner===myClientId || isAlivePeer(p.owner)) return;
+    if(!force && Date.now()-lastReclaimAt < 5000) return;
+    lastReclaimAt = Date.now();
+    dispatch({type:"join", name:myName}, {silent:true});
+  }
+
+  /* ===== 受信 ===== */
+  function handlePresence(msg){
+    if(!msg || msg.clientId===myClientId) return;
+    if(msg.leave) delete peers[msg.clientId];
+    else touchPeer(msg.clientId, msg.joinedAt);
+    updateStatus();
+  }
+  function handleHello(msg){
+    if(!msg || msg.clientId===myClientId) return;
+    touchPeer(msg.clientId);
+    if(Date.now()-lastPresenceSent > 300) sendPresence();
+    if(role==="host") broadcastState(false);
+  }
+  function handleState(msg){
+    if(!msg || msg.hostId===myClientId || !msg.state) return;
+    touchPeer(msg.hostId, msg.hostJoinedAt);
+    candidateState = { msg:msg, receivedAt:Date.now() };
+    if(role==="host") return; // 自分がホストの間は他人の状態を取り込まない
+    if(!discoveryDone){
+      // 先に入っていたホストがいるなら、待たずに参加者として確定する
+      if((msg.hostJoinedAt||Infinity) < joinedAt) settleRole();
+      return;
+    }
+    if(role==="guest" && msg.hostId===electedHostId()) adoptState(msg);
+  }
+  function adoptState(msg){
+    if(msg.sessionId===sessionId && msg.seq<=stateSeq){ updateStatus(); return; }
+    var incoming = msg.state;
+    var changed = JSON.stringify([incoming.names, incoming.participants, incoming.log, incoming.lastRoll, incoming.round]) !==
+                  JSON.stringify([state.names, state.participants, state.log, state.lastRoll, state.round]);
+    sessionId = msg.sessionId;
+    stateSeq = msg.seq;
+    state = incoming;
+    rememberReqIds(msg.recentReqIds);
+    if(myName && !findParticipant(myName) && state.names.indexOf(myName)<0) myName = null;
+    if(changed) render(); else updateStatus();
+    maybeReclaimName();
+  }
+  function handleAction(msg){
+    if(role!=="host" || !msg || msg.from===myClientId || !msg.action) return;
+    touchPeer(msg.from);
+    if(msg.reqId && appliedReqIds[msg.reqId]){
+      // 再送には成功応答だけ返し、二重に実行しない
+      publish(TOPIC.ack, {to:msg.from, reqId:msg.reqId, action:msg.action.type,
+                          ok:true, name:msg.action.name||"", reason:""}, 1);
+      return;
+    }
+    var res = applyAction(msg.action, msg.from);
+    if(res.ok && msg.reqId) rememberReqIds([msg.reqId]);
+    publish(TOPIC.ack, {to:msg.from, reqId:msg.reqId, action:msg.action.type,
+                        ok:res.ok, name:res.name||msg.action.name||"", reason:res.reason||""}, 1);
+    if(res.ok) broadcastState();
+  }
+
+  /* ===== ホスト決定・交代 ===== */
+  function cleanupOwners(){
+    var changed = false;
+    state.participants.forEach(function(p){
+      if(p.owner && !isAlivePeer(p.owner)){ p.owner = null; changed = true; }
+      if(myName && p.name===myName && p.owner!==myClientId && !isAlivePeer(p.owner)){
+        p.owner = myClientId; changed = true;
+      }
+    });
+    return changed;
+  }
+  function becomeHost(initial){
+    var wasRole = role;
+    role = "host";
+    els.banner.classList.remove("show");
+    if(candidateState && Date.now()-candidateState.receivedAt < 15000 &&
+       candidateState.msg.sessionId !== sessionId){
+      // 前ホストの状態を引き継ぐ
+      var msg = candidateState.msg;
+      sessionId = msg.sessionId;
+      stateSeq = msg.seq;
+      state = msg.state;
+      rememberReqIds(msg.recentReqIds);
+      if(myName && !findParticipant(myName) && state.names.indexOf(myName)<0) myName = null;
+    } else if(!sessionId){
+      // 誰もいなかったので新しい部屋を開く
+      sessionId = "s-" + Date.now().toString(36) + "-" + Math.random().toString(16).slice(2,8);
+      state = emptyState();
+      stateSeq = 0;
+      myName = null;
+    }
+    cleanupOwners();
+    broadcastState();
+    if(initial) toast("あなたがホストです。同じリンクを開いた人が自動で参加します");
+    else if(wasRole!=="host") toast("ホストを引き継ぎました");
+  }
+  function settleRole(){
+    if(discoveryDone) return;
+    discoveryDone = true;
+    clearTimeout(discoveryTimer);
+    var hostId = electedHostId();
+    if(hostId===myClientId){
+      becomeHost(true);
+    } else {
+      role = "guest";
+      els.banner.classList.remove("show");
+      if(candidateState && candidateState.msg.hostId===hostId) adoptState(candidateState.msg);
+      render();
+      maybeReclaimName(true);
+    }
+  }
+  function tick(){
+    if(role==="local" || role==="offline" || !connected) return;
+    if(Date.now()-lastPresenceSent >= HEARTBEAT_MS) sendPresence();
+    // 古い在室情報を掃除する
+    var now = Date.now();
+    Object.keys(peers).forEach(function(id){
+      if(now-peers[id].lastSeen > 60000) delete peers[id];
+    });
+    if(!discoveryDone) return;
+    var hostId = electedHostId();
+    if(hostId===myClientId && role!=="host"){
+      becomeHost(false);
+    } else if(hostId!==myClientId && role!=="guest"){
+      role = "guest";
+      if(candidateState && candidateState.msg.hostId===hostId) adoptState(candidateState.msg);
+      render();
+      maybeReclaimName(true);
+    } else if(role==="host"){
+      if(cleanupOwners()) broadcastState();
+      else if(Date.now()-lastHostStateSent >= HOST_STATE_MS) broadcastState(false);
+    } else if(role==="guest"){
+      maybeReclaimName();
+    }
+    updateStatus();
+  }
+
+  /* ===== 接続 ===== */
+  function setStatus(text, cls){
+    els.statusText.textContent = text;
+    els.statusDot.className = "dot" + (cls ? " "+cls : "");
+  }
+  function updateStatus(){
+    var n = alivePeerIds().length;
+    if(role==="host") setStatus(connected ? "ホストとして開催中・"+n+"人が参加中" : "再接続中…", connected ? "on" : "");
+    else if(role==="guest") setStatus(connected ? "参加中・"+n+"人が参加中" : "再接続中…", connected ? "on" : "");
+    else if(role==="local") setStatus("この端末だけで遊んでいます", "off");
+    else if(role==="offline") setStatus("接続できませんでした", "off");
+    else setStatus("部屋に接続中…", "");
+  }
+  function cleanupClient(){
+    clearTimeout(discoveryTimer);
+    clearTimeout(connectDeadline);
+    if(mqttClient){ try{ mqttClient.end(true); }catch(e){} mqttClient = null; }
+    connected = false;
+  }
+  function startSync(){
+    cleanupClient();
+    els.banner.classList.remove("show");
+    if(typeof mqtt==="undefined" || !mqtt.connect){
+      role = "offline"; updateStatus(); els.banner.classList.add("show"); render();
+      return;
+    }
+    role = "connecting";
+    discoveryDone = false;
+    peers = {};
+    candidateState = null;
+    joinedAt = Date.now();
+    everConnected = false;
+    disconnectedAt = 0;
+    updateStatus(); render();
+    var client = mqtt.connect(BROKER_URL, {
+      clientId: myClientId,
+      clean: true,
+      keepalive: 15,
+      connectTimeout: 8000,
+      reconnectPeriod: 2000,
+      will: {
+        topic: TOPIC.presence,
+        payload: JSON.stringify({clientId:myClientId, leave:true}),
+        qos: 0, retain: false
+      }
+    });
+    mqttClient = client;
+    connectDeadline = setTimeout(function(){
+      if(mqttClient===client && !everConnected && role==="connecting"){
+        role = "offline"; updateStatus(); els.banner.classList.add("show"); render();
+      }
+    }, 9000);
+    client.on("connect", function(){
+      if(mqttClient!==client) return;
+      var reconnected = everConnected;
+      connected = true;
+      everConnected = true;
+      clearTimeout(connectDeadline);
+      els.banner.classList.remove("show");
+      if(reconnected && disconnectedAt && Date.now()-disconnectedAt > PEER_TIMEOUT_MS){
+        joinedAt = Date.now(); // 長く離れていたら一番新しい参加者として入り直す
+      }
+      disconnectedAt = 0;
+      client.subscribe([TOPIC.presence, TOPIC.hello, TOPIC.state, TOPIC.action, TOPIC.ack], {qos:1}, function(){
+        if(mqttClient!==client) return;
+        sendPresence();
+        publish(TOPIC.hello, {clientId:myClientId}, 0);
+        if(!discoveryDone){
+          if(role==="offline") role = "connecting";
+          clearTimeout(discoveryTimer);
+          discoveryTimer = setTimeout(settleRole, DISCOVERY_MS);
+        } else {
+          if(role==="host") broadcastState(false);
+          maybeReclaimName(true);
+        }
+        updateStatus(); render();
+      });
+    });
+    client.on("message", function(topic, payload){
+      if(mqttClient!==client) return;
+      var msg;
+      try{ msg = JSON.parse(payload.toString()); }catch(e){ return; }
+      if(topic===TOPIC.presence) handlePresence(msg);
+      else if(topic===TOPIC.hello) handleHello(msg);
+      else if(topic===TOPIC.state) handleState(msg);
+      else if(topic===TOPIC.action) handleAction(msg);
+      else if(topic===TOPIC.ack) handleAck(msg);
+    });
+    var onDown = function(){
+      if(mqttClient!==client) return;
+      if(connected && !disconnectedAt) disconnectedAt = Date.now();
+      connected = false;
+      updateStatus();
+    };
+    client.on("close", onDown);
+    client.on("offline", onDown);
+    client.on("error", function(){ /* reconnectPeriod で自動再試行する */ });
+  }
+
+  window.addEventListener("beforeunload", function(){
+    if(mqttClient && connected){
+      try{ mqttClient.publish(TOPIC.presence, JSON.stringify({clientId:myClientId, leave:true}), {qos:0}); }catch(e){}
+      try{ mqttClient.end(true); }catch(e){}
+    }
+  });
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState==="hidden"){
+      hiddenAt = Date.now();
+    } else {
+      if(hiddenAt && Date.now()-hiddenAt > PEER_TIMEOUT_MS) joinedAt = Date.now();
+      hiddenAt = 0;
+      if(connected){
+        sendPresence();
+        publish(TOPIC.hello, {clientId:myClientId}, 0);
+        maybeReclaimName(true);
+      }
+    }
+  });
+
+  els.retry.addEventListener("click", startSync);
+  els.local.addEventListener("click", function(){
+    cleanupClient();
+    role = "local";
+    peers = {};
+    els.banner.classList.remove("show");
+    updateStatus(); render();
+    toast("この端末だけで遊びます（同期しません）");
+  });
+
+  /* ===== 描画 ===== */
+  var PIP_POS = {
+    1:[[50,50]],
+    2:[[28,28],[72,72]],
+    3:[[26,26],[50,50],[74,74]],
+    4:[[28,28],[72,28],[28,72],[72,72]],
+    5:[[26,26],[74,26],[50,50],[26,74],[74,74]],
+    6:[[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]]
+  };
+  function dieHTML(v, small, rolling){
+    var pips = PIP_POS[v].map(function(pos){
+      var cls = (v===1) ? "pip one" : "pip";
+      return '<span class="'+cls+'" style="left:'+pos[0]+'%;top:'+pos[1]+'%"></span>';
+    }).join("");
+    return '<div class="die'+(small?" small":"")+(rolling?" rolling":"")+'" aria-label="'+v+'">'+pips+"</div>";
+  }
+
+  function myParticipant(){
+    return myName ? findParticipant(myName) : null;
+  }
+
+  function render(){
+    updateStatus();
+    renderNames();
+    renderBowl();
+    renderRanking();
+    renderLog();
+  }
+
+  function renderNames(){
+    var connected = (role==="host"||role==="guest"||role==="local");
+    els.addName.disabled = !connected;
+    els.nameInput.disabled = !connected;
+    if(myName){
+      els.myName.innerHTML = (findParticipant(myName)
+        ? "あなたは <b>"+esc(myName)+"</b> として参加中です。 "
+        : "あなたは <b>"+esc(myName)+"</b> を選択中です。リストの名前をタップすると参加できます。 ") +
+        '<button type="button" class="btn ghost" id="switchNameBtn">名前を選び直す</button>';
+      var sw = $("switchNameBtn");
+      if(sw) sw.addEventListener("click", function(){
+        dispatch({type:"release", name:myName});
+        toast("名前を選び直せます");
+      });
+    } else {
+      els.myName.innerHTML = connected
+        ? "名前を登録するか、下のリストから自分の名前を選んでください。"
+        : "部屋に接続できると名前を登録できます。";
+    }
+    els.nameEmpty.style.display = state.names.length ? "none" : "";
+    els.chips.innerHTML = state.names.map(function(name){
+      var p = findParticipant(name);
+      var taken = p && p.owner && p.owner!==myClientId && role!=="local" && isAlivePeer(p.owner);
+      var mine = (name===myName);
+      var tag = mine ? '<span class="tag">あなた</span>'
+              : taken ? '<span class="tag">使用中</span>'
+              : p ? '<span class="tag">参加中</span>' : "";
+      return '<span class="chip'+(mine?" mine":"")+'">' +
+        '<button type="button" class="pick" data-pick="'+esc(name)+'"'+(taken||!connected?" disabled":"")+">"+esc(name)+"</button>" +
+        tag +
+        '<button type="button" class="del" data-delname="'+esc(name)+'" aria-label="'+esc(name)+'をリストから削除">×</button>' +
+        "</span>";
+    }).join("");
+    Array.prototype.forEach.call(els.chips.querySelectorAll("[data-pick]"), function(btn){
+      btn.addEventListener("click", function(){
+        var name = btn.getAttribute("data-pick");
+        if(name===myName && findParticipant(name)) return;
+        if(myName && myName!==name) dispatch({type:"release", name:myName});
+        dispatch({type:"join", name:name});
+      });
+    });
+    Array.prototype.forEach.call(els.chips.querySelectorAll("[data-delname]"), function(btn){
+      btn.addEventListener("click", function(){
+        armConfirm(btn, function(){
+          var name = btn.getAttribute("data-delname");
+          if(name===myName) myName = null;
+          dispatch({type:"removeName", name:name});
+        });
+      });
+    });
+  }
+
+  function renderBowl(){
+    var lr = state.lastRoll;
+    var dice = lr ? lr.dice : [2,5,3];
+    if(lr && lr.id!==seenRollId && !animating){
+      seenRollId = lr.id;
+      var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if(!reduced){
+        animating = true;
+        var ticks = 0;
+        var iv = setInterval(function(){
+          ticks++;
+          var fake = [1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];
+          els.bowl.innerHTML = fake.map(function(v){ return dieHTML(v,false,true); }).join("");
+          if(ticks>=6){
+            clearInterval(iv);
+            animating = false;
+            renderBowl(); renderRanking(); renderLog();
+          }
+        }, 90);
+        els.lastRoll.innerHTML = '<div class="who">'+esc(lr.name)+' さんが振っています…</div>';
+        updateRollBtn();
+        return;
+      }
+    }
+    if(!animating){
+      els.bowl.innerHTML = dice.map(function(v){ return dieHTML(v,false,false); }).join("");
+      if(lr){
+        var note = lr.finished ? "確定" : "目なし・あと"+(MAX_THROWS-lr.throws)+"回振り直せます";
+        els.lastRoll.innerHTML =
+          '<div class="who">'+esc(lr.name)+' さんの出目（'+lr.throws+'投目・'+note+'）</div>' +
+          '<div class="yaku">'+esc(lr.yaku)+"</div>";
+      } else {
+        els.lastRoll.innerHTML = '<div class="hint">丼の中でサイコロ3個を振ります。<br>名前を選んで「サイコロを振る」を押してください。</div>';
+      }
+    }
+    updateRollBtn();
+  }
+
+  function updateRollBtn(){
+    var me = myParticipant();
+    var connected = (role==="host"||role==="guest"||role==="local");
+    if(!connected){
+      els.roll.disabled = true;
+      els.roll.textContent = "サイコロを振る";
+      els.rollNote.textContent = "部屋に接続中です…";
+    } else if(animating){
+      els.roll.disabled = true;
+      els.roll.textContent = "振っています…";
+      els.rollNote.textContent = "";
+    } else if(pendingRoll){
+      els.roll.disabled = true;
+      els.roll.textContent = "送信中…";
+      els.rollNote.textContent = "";
+    } else if(!myName || !me){
+      els.roll.disabled = true;
+      els.roll.textContent = "サイコロを振る";
+      els.rollNote.textContent = "先に名前を登録するか、リストから選んでください";
+    } else if(me.finished){
+      els.roll.disabled = true;
+      els.roll.textContent = "確定："+me.yaku;
+      els.rollNote.textContent = "全員の結果がそろうと優勝が決まります。次の回戦は下のリセットから";
+    } else {
+      els.roll.disabled = false;
+      els.roll.textContent = me.throws>0 ? "振り直す（あと"+(MAX_THROWS-me.throws)+"回）" : "サイコロを振る";
+      els.rollNote.textContent = myName+" さんの番です（"+(me.throws+1)+"投目）";
+    }
+  }
+
+  function sortedParticipants(){
+    return state.participants.slice().sort(function(a,b){
+      var sa = a.finished ? a.score : (a.throws>0 ? -5 : -20);
+      var sb = b.finished ? b.score : (b.throws>0 ? -5 : -20);
+      if(sb!==sa) return sb-sa;
+      return a.name.localeCompare(b.name,"ja");
+    });
+  }
+
+  function renderRanking(){
+    els.roundLabel.textContent = "第"+state.round+"回戦・参加者"+state.participants.length+"人";
+    els.rankEmpty.style.display = state.participants.length ? "none" : "";
+    var sorted = sortedParticipants();
+    var allDone = !animating && sorted.length>0 && sorted.every(function(p){ return p.finished; });
+    if(allDone){
+      var top = sorted[0].score;
+      var winners = sorted.filter(function(p){ return p.score===top; });
+      els.winner.innerHTML = '<div class="t">優勝</div><div class="n">' +
+        winners.map(function(p){ return esc(p.name); }).join("・") +
+        "（"+esc(winners[0].yaku)+"）</div>";
+      els.winner.classList.add("show");
+    } else {
+      els.winner.classList.remove("show");
+      els.winner.innerHTML = "";
+    }
+    var rankNo = 0, prevScore = null;
+    els.rank.innerHTML = sorted.map(function(p, i){
+      var label;
+      if(p.finished){
+        if(prevScore===null || p.score!==prevScore){ rankNo = i+1; prevScore = p.score; }
+        label = rankNo+"位";
+      } else {
+        label = "—";
+      }
+      var online = !!p.owner && (role==="local" ? p.owner===myClientId : isAlivePeer(p.owner));
+      var rollingNow = animating && state.lastRoll && state.lastRoll.name===p.name;
+      var st = rollingNow ? "振っています…"
+             : p.finished ? "確定（"+p.throws+"投）"
+             : p.throws>0 ? "目なし・あと"+(MAX_THROWS-p.throws)+"回振り直し可"
+             : "まだ振っていません";
+      var diceHtml = (!rollingNow && p.dice.length)
+        ? p.dice.map(function(v){ return dieHTML(v,true,false); }).join("")
+        : "";
+      var yk = rollingNow ? "…" : (p.yaku ? esc(p.yaku) : "未確定");
+      if(rollingNow) label = "—";
+      return "<li"+(allDone && p.finished && p.score===sorted[0].score ? ' class="top"' : "")+">" +
+        '<div class="no">'+label+"</div>" +
+        '<div class="who"><div class="nm"><span class="presence-dot'+(online?" on":"")+'"></span>'+esc(p.name)+
+          (p.name===myName ? "（あなた）" : "")+"</div>" +
+          '<div class="st">'+st+(online?"":"・離席中（名前を選ぶと続きから振れます）")+"</div></div>" +
+        '<div class="dice">'+diceHtml+"</div>" +
+        '<div class="yk">'+yk+"</div>" +
+        '<button type="button" class="rm" data-remove="'+esc(p.name)+'" aria-label="'+esc(p.name)+'を参加者から外す">×</button>' +
+        "</li>";
+    }).join("");
+    Array.prototype.forEach.call(els.rank.querySelectorAll("[data-remove]"), function(btn){
+      btn.addEventListener("click", function(){
+        armConfirm(btn, function(){
+          var name = btn.getAttribute("data-remove");
+          if(name===myName) myName = null;
+          dispatch({type:"removePlayer", name:name});
+        });
+      });
+    });
+  }
+
+  function renderLog(){
+    var entries = animating ? state.log.slice(1) : state.log;
+    els.logEmpty.style.display = entries.length ? "none" : "";
+    els.log.innerHTML = entries.slice(0,10).map(function(e){
+      return "<li>第"+e.round+"回戦 <b>"+esc(e.name)+"</b>："+e.dice.join("・")+" → <b>"+esc(e.yaku)+"</b>（"+e.throws+"投目）</li>";
+    }).join("");
+  }
+
+  /* ===== 操作 ===== */
+  els.nameForm.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var name = els.nameInput.value.trim();
+    if(!name){ toast("名前を入力してください"); return; }
+    if(myName && myName!==name) dispatch({type:"release", name:myName});
+    dispatch({type:"join", name:name});
+    els.nameInput.value = "";
+  });
+  els.roll.addEventListener("click", function(){
+    if(!myName) return;
+    els.roll.disabled = true;
+    dispatch({type:"roll", name:myName});
+  });
+
+  // 誤操作防止：1回目で「本当に？」に変わり、もう1回押すと実行
+  var armed = new WeakMap();
+  function armConfirm(btn, fn){
+    if(armed.get(btn)){
+      armed.delete(btn);
+      fn();
+      return;
+    }
+    var original = btn.textContent;
+    armed.set(btn, true);
+    btn.textContent = btn.classList.contains("danger") ? "本当に実行しますか？" : "本当に？";
+    btn.classList.add("armed");
+    setTimeout(function(){
+      if(armed.get(btn)){
+        armed.delete(btn);
+        btn.textContent = original;
+        btn.classList.remove("armed");
+      }
+    }, 3500);
+  }
+  els.nextRound.addEventListener("click", function(){
+    dispatch({type:"nextRound"});
+    toast("次の回戦になりました");
+  });
+  els.resetPlayers.addEventListener("click", function(){
+    armConfirm(els.resetPlayers, function(){
+      dispatch({type:"resetPlayers"});
+      toast("参加者をリセットしました（名前リストは残っています）");
+    });
+  });
+  els.clearNames.addEventListener("click", function(){
+    armConfirm(els.clearNames, function(){
+      myName = null;
+      dispatch({type:"clearNames"});
+      toast("名前リストも消しました");
+    });
+  });
+
+  /* ===== 開始 ===== */
+  render();
+  setInterval(tick, 500);
+  startSync();
+})();
+</script>
+</body>
+</html>
