@@ -62,6 +62,18 @@
   }
   .howto b{color:var(--ink)}
   .howto span{color:var(--muted)}
+  .radio-note{
+    display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 18px;
+    padding:13px 16px;background:var(--gold-bg);border:2px solid var(--gold);
+    border-radius:16px;font-size:15px;line-height:1.65;
+  }
+  .radio-note b{color:var(--ink)}
+  .radio-note code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:15px;font-weight:700;color:var(--ink);
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    padding:2px 9px;white-space:nowrap;user-select:all;-webkit-user-select:all;
+  }
   .grid{display:grid;grid-template-columns:1fr;gap:16px}
   @media(min-width:860px){.grid{grid-template-columns:1.05fr .95fr;align-items:start}}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
@@ -296,6 +308,10 @@
     <div class="step"><span class="num">3</span><span><b>結果とランキング</b><br>
       目なしのときは合計3回まで振り直せます。役が確定した後も「振り直し」で自分の出目だけ振り直せて、振り直した人だけのランキングも表示されます。全員の結果がそろうと優勝が決まります。</span></div>
   </div>
+
+  <p class="radio-note">
+    <span><b>犯罪に行かない人へ：</b>ゲーム内で <code>/nameinradio .</code> と入力して、名前を「.」に変えてください。</span>
+  </p>
 
   <div class="banner" id="connBanner">
     <b>同期に接続できませんでした。</b><br>
