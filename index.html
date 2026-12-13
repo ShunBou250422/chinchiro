@@ -47,8 +47,21 @@
   .dot{width:10px;height:10px;border-radius:50%;background:var(--gold);flex:none}
   .dot.on{background:var(--ok)}
   .dot.off{background:var(--accent)}
-  .lead{color:var(--muted);margin:4px 0 18px;line-height:1.7;font-size:15px}
+  .lead{color:var(--muted);margin:4px 0 14px;line-height:1.7;font-size:15px}
   .lead b{color:var(--ink)}
+  .howto{
+    display:flex;flex-wrap:wrap;gap:10px 22px;margin:0 0 18px;padding:13px 16px;
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    font-size:14.5px;line-height:1.65;
+  }
+  .howto .step{display:flex;gap:9px;align-items:flex-start;flex:1 1 220px;min-width:0}
+  .howto .num{
+    flex:none;width:26px;height:26px;border-radius:50%;margin-top:1px;
+    background:var(--felt);color:#fff;font-weight:900;font-size:14px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .howto b{color:var(--ink)}
+  .howto span{color:var(--muted)}
   .grid{display:grid;grid-template-columns:1fr;gap:16px}
   @media(min-width:860px){.grid{grid-template-columns:1.05fr .95fr;align-items:start}}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
@@ -233,9 +246,19 @@
   </header>
   <p class="lead">
     同じリンクを開いた全員が、<b>自動で同じ部屋</b>に入ります。最初に入った人がホストになり、
-    2番目以降の人はそのまま参加できます。全員が退出すると部屋は自動で閉じます。ダウンロードは不要です。
+    2番目以降の人はそのまま参加できます。全員が退出すると部屋は自動で閉じますが、
+    <b>登録した名前は消えずに残ります</b>。ダウンロードは不要です。
     同期には外部の公開接続サービス（EMQXの公開MQTTブローカー）を使うため、名前はニックネームで登録してください。
   </p>
+
+  <div class="howto" aria-label="遊び方">
+    <div class="step"><span class="num">1</span><span><b>名前を選ぶ</b><br>
+      初めての人は名前を入力して「登録して参加」。2回目以降は、リストに残っている自分の名前をタップするだけで参加できます。</span></div>
+    <div class="step"><span class="num">2</span><span><b>サイコロを振る</b><br>
+      名前を選ぶと「サイコロを振る」ボタンが押せるようになります。他の人が振っている間でも、自分のサイコロを振れます。</span></div>
+    <div class="step"><span class="num">3</span><span><b>結果とランキング</b><br>
+      目なしのときは合計3回まで振り直せます。役が確定した後も「振り直し」で自分の出目だけ振り直せて、全員の結果がそろうと優勝が決まります。</span></div>
+  </div>
 
   <div class="banner" id="connBanner">
     <b>同期に接続できませんでした。</b><br>
@@ -249,7 +272,7 @@
   <div class="grid">
     <div>
       <section class="card" aria-label="名前の登録と選択">
-        <h2><span class="ttl">あなたの名前</span> <span class="sub">登録した名前はリストに残り、次回からタップで選べます。✎で編集、⠿をドラッグで並び替えできます</span></h2>
+        <h2><span class="ttl">あなたの名前</span> <span class="sub">登録した名前は、リンクを閉じてもホストが変わっても消えません。次回からはリストの名前をタップして選ぶだけです。✎で編集、⠿をドラッグで並び替えできます</span></h2>
         <form class="name-row" id="nameForm">
           <input id="nameInput" type="text" maxlength="16" placeholder="名前を入力（例：たろう）" autocomplete="off" aria-label="名前">
           <button class="btn" id="addNameBtn" type="submit">登録して参加</button>
@@ -262,7 +285,7 @@
           <button class="btn ghost" id="editCancel" type="button">キャンセル</button>
         </form>
         <div class="chips" id="nameChips" aria-label="登録済みの名前リスト"></div>
-        <p class="empty" id="nameEmpty">まだ名前が登録されていません。上の欄から登録すると、全員の画面のリストにも表示されます。</p>
+        <p class="empty" id="nameEmpty">まだ名前が登録されていません。上の欄から登録すると、全員の画面のリストに表示され、次に開いたときも残ります。</p>
         <p class="empty" id="reorderHint" style="display:none">⠿をマウスや指でドラッグすると名前の順番を入れ替えられます（キーボードでは⠿を選んで矢印キー）。並び順は全員の画面に同期します。</p>
       </section>
 
@@ -293,7 +316,7 @@
           <button class="btn danger" id="resetPlayersBtn" type="button">参加者を全員リセット</button>
           <button class="btn danger" id="clearNamesBtn" type="button">名前リストも消す</button>
         </div>
-        <p class="empty">「次の回戦へ」は名前リストと参加者を残して出目だけ消します。参加者リセットでも名前リストは残ります。</p>
+        <p class="empty">「次の回戦へ」は名前リストと参加者を残して出目だけ消します。参加者リセットでも名前リストは残ります。名前リストが消えるのは「名前リストも消す」か、各名前の×を押したときだけです。</p>
       </section>
 
       <section class="card" aria-label="出目の履歴">
@@ -322,7 +345,13 @@
   /* ===== 定数 ===== */
   // 同期には外部の公開接続サービス（EMQXの公開MQTTブローカー）を使う。
   // 全員が同じリンクから同じトピックに入り、最初に入った人がホストになる。
-  // 状態はホストが保持して配信し、誰もいなくなれば何も残らず部屋は閉じる。
+  // 出目などの状態はホストが保持して配信し、誰もいなくなれば部屋は閉じる。
+  // ただし名前リストだけは別扱いで、登録したら消えないようにする:
+  //   1) ブローカーに保持メッセージ（retained）として残し、全員が退出しても
+  //      次に開いた人が受け取れるようにする
+  //   2) 各端末にも控えを保存し、ブローカー側の保持が消えていても、
+  //      控えを持つ端末が入室したときにリストを復元して全員へ配り直す
+  // 名前が消えるのは「名前リストも消す」か各名前の×で明示的に消したときだけ。
   var BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
   var TOPIC_BASE = "tintiro/9d4f7a2c6e81b305/";
   var TOPIC = {
@@ -330,8 +359,11 @@
     hello: TOPIC_BASE + "hello",
     state: TOPIC_BASE + "state",
     action: TOPIC_BASE + "action",
-    ack: TOPIC_BASE + "ack"
+    ack: TOPIC_BASE + "ack",
+    names: TOPIC_BASE + "names" // 名前リストの保持メッセージ用
   };
+  // 端末側の控えの保存キー（同じドメインの他ページと混ざらないよう部屋ごとに分ける）
+  var NAMES_STORAGE_KEY = "tintiro-names-" + TOPIC_BASE;
   var MAX_THROWS = 3;
   var HEARTBEAT_MS = 1200;   // 在室を知らせる間隔
   var PEER_TIMEOUT_MS = 5000; // これ以上音信がなければ退出とみなす
@@ -340,9 +372,21 @@
 
   /* ===== 状態（ホストが保持し、全員へ同期） ===== */
   function emptyState(){
-    return { names:[], participants:[], log:[], lastRoll:null, round:1, presence:1 };
+    return { names:[], namesRev:0, namesMeta:emptyNamesMeta(),
+             participants:[], log:[], lastRoll:null, round:1, presence:1 };
   }
   var state = emptyState();
+  // この端末が知っている名前リストの控え（部屋が閉じても残る）。
+  // 開いた直後からリストを表示できるよう、接続前から状態へ入れておく。
+  var savedNamesMeta = loadSavedNamesMeta();
+  state.namesMeta = cloneNamesMeta(savedNamesMeta);
+  state.namesRev = savedNamesMeta.rev;
+  state.names = deriveNames(savedNamesMeta);
+  var retainedNamesReceived = false; // ブローカーの保持メッセージを受け取ったか
+  var namesSubscribedAt = 0;         // 名前トピックを購読した時刻（保持なし判定用）
+  var lastRetainedNamesSent = 0;
+  var lastRestoreKey = "";
+  var lastRestoreAt = 0;
   var myName = null;          // この端末で選んでいる名前
   var editingName = null;     // 編集中の登録名（編集フォームを開いている間）
   var renamePendingOld = null; // 参加者として名前変更をホストへ送信中（応答待ち）の旧名
@@ -404,6 +448,207 @@
     return String(s).replace(/[&<>"']/g, function(c){
       return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
     });
+  }
+
+  /* ===== 名前リストの永続化（登録したら消えないようにする） =====
+     名前リストは「追加・削除・並び順」をそれぞれ時刻（rev）付きで記録する。
+     別々の端末が持つ控え同士はマージでき、古い控えが後から入ってきても
+     新しい名前が消えたり、消したはずの名前が復活したりしない。 */
+  // NAMES-META-BEGIN（検証用に切り出せるよう印を付けておく）
+  function emptyNamesMeta(){
+    return { rev:0, entries:Object.create(null), deleted:Object.create(null) };
+  }
+  function cleanName(n){
+    return String(n == null ? "" : n).trim().slice(0,16);
+  }
+  function sanitizeNamesMeta(raw){
+    var meta = emptyNamesMeta();
+    if(!raw || typeof raw !== "object") return meta;
+    var rev = Number(raw.rev);
+    meta.rev = (isFinite(rev) && rev > 0) ? rev : 0;
+    var entries = (raw.entries && typeof raw.entries === "object") ? raw.entries : {};
+    Object.keys(entries).slice(0,200).forEach(function(key){
+      var name = cleanName(key);
+      var e = entries[key];
+      if(!name || !e || typeof e !== "object") return;
+      var added = Number(e.added), order = Number(e.order), orderRev = Number(e.orderRev);
+      meta.entries[name] = {
+        added: (isFinite(added) && added > 0) ? added : (meta.rev || 1),
+        order: isFinite(order) ? order : 0,
+        orderRev: (isFinite(orderRev) && orderRev > 0) ? orderRev : (meta.rev || 1)
+      };
+    });
+    var deleted = (raw.deleted && typeof raw.deleted === "object") ? raw.deleted : {};
+    Object.keys(deleted).slice(0,200).forEach(function(key){
+      var name = cleanName(key);
+      var at = Number(deleted[key]);
+      if(name && isFinite(at) && at > 0) meta.deleted[name] = at;
+    });
+    // 旧形式（名前の配列だけ）や控えが欠けた場合は配列から組み立てる
+    if(!Object.keys(meta.entries).length && Array.isArray(raw.names) && raw.names.length){
+      var baseRev = meta.rev || 1;
+      meta.rev = baseRev;
+      raw.names.slice(0,200).forEach(function(n, i){
+        var name = cleanName(n);
+        if(name && !meta.entries[name])
+          meta.entries[name] = { added:baseRev, order:i, orderRev:baseRev };
+      });
+    }
+    return meta;
+  }
+  function cloneNamesMeta(meta){
+    return sanitizeNamesMeta(JSON.parse(JSON.stringify(meta || emptyNamesMeta())));
+  }
+  // 記録から表示用の名前リスト（並び順付き）を取り出す。
+  // 削除時刻より後に追加された名前だけが残る。
+  function deriveNames(meta){
+    meta = sanitizeNamesMeta(meta);
+    return Object.keys(meta.entries)
+      .filter(function(name){
+        return meta.entries[name].added > (meta.deleted[name] || 0);
+      })
+      .sort(function(a,b){
+        var ea = meta.entries[a], eb = meta.entries[b];
+        if(ea.order !== eb.order) return ea.order - eb.order;
+        if(ea.added !== eb.added) return ea.added - eb.added;
+        return a < b ? -1 : (a > b ? 1 : 0);
+      });
+  }
+  // 2つの控えをマージする（どちらか一方にしかない名前も残る）。
+  function mergeNamesMeta(a, b){
+    a = sanitizeNamesMeta(a); b = sanitizeNamesMeta(b);
+    var out = emptyNamesMeta();
+    out.rev = Math.max(a.rev, b.rev);
+    [a,b].forEach(function(src){
+      Object.keys(src.entries).forEach(function(name){
+        var e = src.entries[name], cur = out.entries[name];
+        if(!cur){
+          out.entries[name] = { added:e.added, order:e.order, orderRev:e.orderRev };
+        } else {
+          if(e.added > cur.added) cur.added = e.added;
+          if(e.orderRev > cur.orderRev){ cur.order = e.order; cur.orderRev = e.orderRev; }
+        }
+      });
+      Object.keys(src.deleted).forEach(function(name){
+        if(!out.deleted[name] || src.deleted[name] > out.deleted[name])
+          out.deleted[name] = src.deleted[name];
+      });
+    });
+    return out;
+  }
+  function namesMetaRecord(meta){
+    meta = sanitizeNamesMeta(meta);
+    return { v:2, rev:meta.rev, entries:meta.entries, deleted:meta.deleted,
+             names:deriveNames(meta) };
+  }
+  function sameNamesMeta(a, b){
+    function canonical(meta){
+      var record = namesMetaRecord(meta);
+      var entries = Object.create(null), deleted = Object.create(null);
+      Object.keys(record.entries).sort().forEach(function(name){
+        entries[name] = record.entries[name];
+      });
+      Object.keys(record.deleted).sort().forEach(function(name){
+        deleted[name] = record.deleted[name];
+      });
+      return JSON.stringify({ rev:record.rev, entries:entries,
+                              deleted:deleted, names:record.names });
+    }
+    return canonical(a) === canonical(b);
+  }
+  // NAMES-META-END
+
+  function loadSavedNamesMeta(){
+    try{
+      var raw = window.localStorage.getItem(NAMES_STORAGE_KEY);
+      if(raw) return sanitizeNamesMeta(JSON.parse(raw));
+    }catch(e){ /* 保存できない環境では控えなしで続ける */ }
+    return emptyNamesMeta();
+  }
+  function saveSavedNamesMeta(meta){
+    savedNamesMeta = cloneNamesMeta(meta);
+    try{
+      window.localStorage.setItem(NAMES_STORAGE_KEY,
+        JSON.stringify(namesMetaRecord(savedNamesMeta)));
+    }catch(e){ /* 保存できない環境ではブローカーの保持メッセージに頼る */ }
+  }
+  // ブローカーへ名前リストを保持メッセージとして残す（ホストだけが行う）。
+  // 全員が退出してもブローカーに残り、次に開いた人が受け取れる。
+  function publishRetainedNames(force){
+    if(role !== "host" || !mqttClient || !connected || !namesSubscribedAt) return;
+    var meta = sanitizeNamesMeta(state.namesMeta);
+    if(meta.rev <= 0) return; // 何も知らない状態で保持分を上書きしない
+    if(!retainedNamesReceived && !force &&
+       Date.now() - namesSubscribedAt < 8000) return; // 保持分の到着を待つ
+    // 待ち時間を過ぎても保持分が来なければ、ブローカーに残っていないものとして
+    // こちらから書き残す（遅れて届いた場合は受け取り側でマージされる）
+    retainedNamesReceived = true;
+    var record = namesMetaRecord(meta);
+    record.updatedBy = myClientId;
+    lastRetainedNamesSent = Date.now();
+    try{
+      mqttClient.publish(TOPIC.names, JSON.stringify(record), {qos:1, retain:true});
+    }catch(e){}
+  }
+  // 名前リストが変わったときに記録（追加・削除・並び順）を更新して控えを残す。
+  function commitNamesChange(beforeNames, action){
+    var afterNames = state.names.slice();
+    var meta = sanitizeNamesMeta(state.namesMeta);
+    var rev = Math.max(Date.now(), meta.rev + 1, savedNamesMeta.rev + 1);
+    var beforeSet = Object.create(null), afterSet = Object.create(null);
+    beforeNames.forEach(function(n){ beforeSet[n] = true; });
+    afterNames.forEach(function(n){ afterSet[n] = true; });
+    var maxOrder = -1;
+    Object.keys(meta.entries).forEach(function(name){
+      if(meta.entries[name].order > maxOrder) maxOrder = meta.entries[name].order;
+    });
+    // 消えた名前は削除として記録する（古い控えから復活しないように）
+    beforeNames.forEach(function(name){
+      if(!afterSet[name]) meta.deleted[name] = rev;
+    });
+    afterNames.forEach(function(name, i){
+      if(!beforeSet[name]){
+        var order;
+        if(action && action.type === "rename" && meta.entries[action.oldName])
+          order = meta.entries[action.oldName].order; // 編集した名前は同じ位置に残す
+        else if(action && action.type === "reorderNames")
+          order = i;
+        else
+          order = ++maxOrder; // 新規登録は末尾へ
+        meta.entries[name] = { added:rev, order:order, orderRev:rev };
+      } else if(action && action.type === "reorderNames" && meta.entries[name]){
+        meta.entries[name].order = i;
+        meta.entries[name].orderRev = rev;
+      } else if(!meta.entries[name]){
+        meta.entries[name] = { added:rev, order:i, orderRev:rev };
+      }
+    });
+    meta.rev = rev;
+    state.namesMeta = meta;
+    state.namesRev = rev;
+    state.names = deriveNames(meta);
+    saveSavedNamesMeta(meta);
+    publishRetainedNames();
+  }
+  // 控え（端末・ブローカー）を現在の状態へ取り込む。変わったら true。
+  function mergeSavedNamesIntoState(){
+    var merged = mergeNamesMeta(state.namesMeta, savedNamesMeta);
+    var changed = !sameNamesMeta(merged, state.namesMeta);
+    if(changed){
+      // マージで生まれた新しい組み合わせは、次に開いたときも残るよう
+      // 新しい記録として控えと保持メッセージへ残す。
+      if(!sameNamesMeta(merged, savedNamesMeta))
+        merged.rev = Math.max(Date.now(), merged.rev + 1);
+      state.namesMeta = merged;
+      state.namesRev = merged.rev;
+      state.names = deriveNames(merged);
+      saveSavedNamesMeta(merged);
+    } else {
+      state.names = deriveNames(state.namesMeta);
+      state.namesRev = sanitizeNamesMeta(state.namesMeta).rev;
+      saveSavedNamesMeta(state.namesMeta);
+    }
+    return changed;
   }
 
   /* ===== チンチロ判定 ===== */
@@ -531,6 +776,17 @@
           return state.names.indexOf(x.name) - state.names.indexOf(y.name);
         });
         return {ok:true};
+      case "restoreNames": // 端末の控えにある名前リストを部屋へ復元する（マージ）
+        var incomingMeta = sanitizeNamesMeta(a.meta || { names:a.names, rev:a.rev });
+        var mergedMeta = mergeNamesMeta(state.namesMeta, incomingMeta);
+        if(!sameNamesMeta(mergedMeta, state.namesMeta)){
+          if(!sameNamesMeta(mergedMeta, incomingMeta))
+            mergedMeta.rev = Math.max(Date.now(), mergedMeta.rev + 1);
+          state.namesMeta = mergedMeta;
+          state.namesRev = mergedMeta.rev;
+          state.names = deriveNames(mergedMeta);
+        }
+        return {ok:true};
       case "removeName":
         state.names = state.names.filter(function(n){ return n!==a.name; });
         state.participants = state.participants.filter(function(x){ return x.name!==a.name; });
@@ -599,11 +855,27 @@
   }
 
   /* ===== 送信 ===== */
+  // ホスト／ローカルでアクションを適用し、名前リストが変わったら控えを残す
+  function applyAndPersist(action, fromPeerId){
+    var beforeNames = state.names.slice();
+    var beforeMeta = JSON.stringify(namesMetaRecord(state.namesMeta));
+    var res = applyAction(action, fromPeerId);
+    if(res.ok){
+      if(action.type !== "restoreNames" &&
+         JSON.stringify(beforeNames) !== JSON.stringify(state.names)){
+        commitNamesChange(beforeNames, action);
+      } else if(JSON.stringify(namesMetaRecord(state.namesMeta)) !== beforeMeta){
+        saveSavedNamesMeta(state.namesMeta);
+        publishRetainedNames();
+      }
+    }
+    return res;
+  }
   // 戻り値: true=その場で完了 / "sent"=ホストへ送信済み（応答待ち） / false=できなかった
   function dispatch(action, opts){
     opts = opts || {};
     if(role==="host" || role==="local"){
-      var res = applyAction(action, myClientId);
+      var res = applyAndPersist(action, myClientId);
       if(!res.ok){ if(!opts.silent) toast(res.reason||"できませんでした"); return false; }
       if(action.type==="join") myName = res.name;
       if(action.type==="release") myName = null;
@@ -724,6 +996,39 @@
     if(Date.now()-lastPresenceSent > 300) sendPresence();
     if(role==="host") broadcastState(false);
   }
+  // ブローカーに保持されていた名前リストを受け取る（全員退出後も残っている分）
+  function handleRetainedNames(msg){
+    if(!msg || typeof msg !== "object") return;
+    retainedNamesReceived = true;
+    var retainedMeta = sanitizeNamesMeta(msg);
+    var mergedSaved = mergeNamesMeta(savedNamesMeta, retainedMeta);
+    saveSavedNamesMeta(mergedSaved);
+    if(role === "host"){
+      var beforeNames = state.names.slice();
+      mergeSavedNamesIntoState();
+      if(JSON.stringify(beforeNames) !== JSON.stringify(state.names)) broadcastState();
+      publishRetainedNames(); // マージ結果を保持メッセージへ書き戻す
+    } else if(role === "guest"){
+      // 表示は控えと合わせて保ち、ホスト側に不足があれば復元を送る
+      var incomingNames = state.names.slice();
+      mergeSavedNamesIntoState();
+      renderNames();
+      if(JSON.stringify(state.names) !== JSON.stringify(incomingNames)){
+        var key = sessionId + "|" + savedNamesMeta.rev + "|retained|" +
+                  state.names.join("\n");
+        if(key !== lastRestoreKey || Date.now() - lastRestoreAt > 15000){
+          lastRestoreKey = key;
+          lastRestoreAt = Date.now();
+          dispatch({type:"restoreNames", meta:namesMetaRecord(savedNamesMeta)},
+                   {silent:true});
+        }
+      }
+    } else if(role !== "local"){
+      // 接続中は、ホストになる／参加する前にリストを表示しておく
+      mergeSavedNamesIntoState();
+      renderNames();
+    }
+  }
   function handleState(msg){
     if(!msg || msg.hostId===myClientId || !msg.state) return;
     touchPeer(msg.hostId, msg.hostJoinedAt);
@@ -739,11 +1044,23 @@
   function adoptState(msg){
     if(msg.sessionId===sessionId && msg.seq<=stateSeq){ updateStatus(); return; }
     var incoming = msg.state;
-    var changed = JSON.stringify([incoming.names, incoming.participants, incoming.log, incoming.lastRoll, incoming.round]) !==
-                  JSON.stringify([state.names, state.participants, state.log, state.lastRoll, state.round]);
+    var prevView = JSON.stringify([state.names, state.participants, state.log, state.lastRoll, state.round]);
     sessionId = msg.sessionId;
     stateSeq = msg.seq;
     state = incoming;
+    // 名前リストはホストの状態とこの端末の控えをマージする。
+    // ホスト側で名前が消えていても、控えに残っていれば表示を保ち、
+    // ホストへ復元を送って全員のリストに戻す。
+    var incomingMeta = sanitizeNamesMeta(
+      state.namesMeta || { names:state.names, rev:state.namesRev });
+    var incomingNames = deriveNames(incomingMeta);
+    state.namesMeta = incomingMeta;
+    state.namesRev = incomingMeta.rev;
+    state.names = incomingNames;
+    mergeSavedNamesIntoState();
+    var restoreNeeded =
+      JSON.stringify(state.names) !== JSON.stringify(incomingNames);
+    var changed = JSON.stringify([state.names, state.participants, state.log, state.lastRoll, state.round]) !== prevView;
     if(animatingRoll && state.lastRoll && state.lastRoll.id===animatingRoll.id)
       animatingRoll = state.lastRoll;
     rememberReqIds(msg.recentReqIds);
@@ -751,6 +1068,16 @@
        state.names.indexOf(renamePendingNew)>=0) myName = renamePendingNew;
     if(myName && !findParticipant(myName) && state.names.indexOf(myName)<0) myName = null;
     if(changed) render(); else updateStatus();
+    if(restoreNeeded && role==="guest"){
+      var key = sessionId + "|" + savedNamesMeta.rev + "|" + incomingMeta.rev +
+                "|" + state.names.join("\n");
+      if(key !== lastRestoreKey || Date.now() - lastRestoreAt > 15000){
+        lastRestoreKey = key;
+        lastRestoreAt = Date.now();
+        dispatch({type:"restoreNames", meta:namesMetaRecord(savedNamesMeta)},
+                 {silent:true});
+      }
+    }
     maybeReclaimName();
   }
   function handleAction(msg){
@@ -763,7 +1090,7 @@
                           oldName:msg.action.oldName||"", reason:""}, 1);
       return;
     }
-    var res = applyAction(msg.action, msg.from);
+    var res = applyAndPersist(msg.action, msg.from);
     if(res.ok && msg.reqId) rememberReqIds([msg.reqId]);
     publish(TOPIC.ack, {to:msg.from, reqId:msg.reqId, action:msg.action.type,
                         ok:res.ok, name:res.name||msg.action.name||"",
@@ -794,16 +1121,25 @@
       stateSeq = msg.seq;
       state = msg.state;
       rememberReqIds(msg.recentReqIds);
-      if(myName && !findParticipant(myName) && state.names.indexOf(myName)<0) myName = null;
     } else if(!sessionId){
-      // 誰もいなかったので新しい部屋を開く
+      // 誰もいなかったので新しい部屋を開く（出目などは最初から。
+      // 名前リストだけは控えから復元するので、閉じても消えない）
       sessionId = "s-" + Date.now().toString(36) + "-" + Math.random().toString(16).slice(2,8);
       state = emptyState();
       stateSeq = 0;
       myName = null;
     }
+    // ホストが変わっても名前が消えないよう、控えとマージしてから配信する
+    var hostMeta = sanitizeNamesMeta(
+      state.namesMeta || { names:state.names, rev:state.namesRev });
+    state.namesMeta = hostMeta;
+    state.namesRev = hostMeta.rev;
+    state.names = deriveNames(hostMeta);
+    mergeSavedNamesIntoState();
+    if(myName && !findParticipant(myName) && state.names.indexOf(myName)<0) myName = null;
     cleanupOwners();
     broadcastState();
+    publishRetainedNames();
     if(initial) toast("あなたがホストです。同じリンクを開いた人が自動で参加します");
     else if(wasRole!=="host") toast("ホストを引き継ぎました");
   }
@@ -842,6 +1178,13 @@
     } else if(role==="host"){
       if(cleanupOwners()) broadcastState();
       else if(Date.now()-lastHostStateSent >= HOST_STATE_MS) broadcastState(false);
+      // 名前リストの保持メッセージを定期的に書き直す（ブローカー側で
+      // 消えていた場合の復旧と、保持分の到着待ちが終わった分の送信）
+      if(Date.now()-lastRetainedNamesSent >= 30000 ||
+         (!retainedNamesReceived && namesSubscribedAt &&
+          Date.now()-namesSubscribedAt >= 8000 &&
+          Date.now()-lastRetainedNamesSent >= 8000))
+        publishRetainedNames();
     } else if(role==="guest"){
       maybeReclaimName();
     }
@@ -878,6 +1221,8 @@
     discoveryDone = false;
     peers = {};
     candidateState = null;
+    retainedNamesReceived = false;
+    namesSubscribedAt = 0;
     joinedAt = Date.now();
     everConnected = false;
     disconnectedAt = 0;
@@ -911,8 +1256,9 @@
         joinedAt = Date.now(); // 長く離れていたら一番新しい参加者として入り直す
       }
       disconnectedAt = 0;
-      client.subscribe([TOPIC.presence, TOPIC.hello, TOPIC.state, TOPIC.action, TOPIC.ack], {qos:1}, function(){
+      client.subscribe([TOPIC.presence, TOPIC.hello, TOPIC.state, TOPIC.action, TOPIC.ack, TOPIC.names], {qos:1}, function(){
         if(mqttClient!==client) return;
+        namesSubscribedAt = Date.now();
         sendPresence();
         publish(TOPIC.hello, {clientId:myClientId}, 0);
         if(!discoveryDone){
@@ -935,11 +1281,13 @@
       else if(topic===TOPIC.state) handleState(msg);
       else if(topic===TOPIC.action) handleAction(msg);
       else if(topic===TOPIC.ack) handleAck(msg);
+      else if(topic===TOPIC.names) handleRetainedNames(msg);
     });
     var onDown = function(){
       if(mqttClient!==client) return;
       if(connected && !disconnectedAt) disconnectedAt = Date.now();
       connected = false;
+      retainedNamesReceived = false; // 再接続時に保持分を受け取り直すまで上書きしない
       updateStatus();
     };
     client.on("close", onDown);
