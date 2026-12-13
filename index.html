@@ -28,12 +28,12 @@
     }
   }
   *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%}
+  html{-webkit-text-size-adjust:100%;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   body{
     margin:0; color:var(--ink);
     font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
     background:radial-gradient(120% 90% at 50% 0%, var(--bg) 0%, var(--bg2) 100%);
-    min-height:100vh;
+    min-height:100vh;min-height:100dvh;
     padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
   }
   .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
@@ -101,13 +101,13 @@
     background:var(--accent);color:var(--accent-ink);font-family:"Zen Maru Gothic",sans-serif;
     font-size:22px;font-weight:900;letter-spacing:.06em;box-shadow:0 8px 20px rgba(0,0,0,.30);
   }
-  .roll-btn:disabled{background:#8a958c;box-shadow:none;cursor:not-allowed;opacity:.75}
+  .roll-btn.is-disabled{background:#8a958c;box-shadow:none;cursor:pointer;opacity:.75}
   .reroll-btn{
-    margin-top:10px;width:min(340px,100%);min-height:50px;border-radius:14px;cursor:pointer;
+    margin-top:10px;width:min(340px,100%);min-height:54px;border-radius:14px;cursor:pointer;
     background:transparent;color:#eef7ee;border:2px solid rgba(238,247,238,.6);
     font-family:"Zen Maru Gothic",sans-serif;font-size:17px;font-weight:900;letter-spacing:.06em;
   }
-  .reroll-btn:disabled{opacity:.4;cursor:not-allowed}
+  .reroll-btn.is-disabled{opacity:.4;cursor:pointer}
   .roll-note{font-size:13px;opacity:.85;margin-top:9px;min-height:18px}
   /* name entry */
   .name-row{display:flex;gap:10px;flex-wrap:wrap}
@@ -116,14 +116,19 @@
     background:var(--panel2);color:var(--ink);font-size:17px;padding:0 14px;font-family:inherit;
   }
   .name-row input:focus{outline:3px solid var(--felt);outline-offset:1px}
-  button{font-family:inherit}
+  button{font-family:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  input{touch-action:manipulation}
+  button:active{filter:brightness(.92)}
+  .roll-btn:active,.reroll-btn:active,.btn:active{transform:translateY(1px)}
+  button:focus-visible{outline:3px solid var(--felt);outline-offset:2px}
   .btn{
     min-height:52px;padding:0 20px;border-radius:13px;border:none;cursor:pointer;
     background:var(--felt);color:#fff;font-weight:900;font-size:16px;
   }
   .btn:disabled{opacity:.5;cursor:not-allowed}
-  .btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);min-height:44px;font-size:14px;padding:0 14px}
-  .btn.danger{background:transparent;color:var(--accent);border:2px solid var(--accent);min-height:44px;font-size:14px;padding:0 14px}
+  .btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);min-height:48px;font-size:14px;padding:0 16px}
+  .btn.danger{background:transparent;color:var(--accent);border:2px solid var(--accent);min-height:48px;font-size:14px;padding:0 16px}
   .btn.danger.armed{background:var(--accent);color:#fff}
   .my-name{margin-top:12px;font-size:15px;line-height:1.6}
   .my-name b{font-size:18px}
@@ -132,18 +137,37 @@
   .edit-row .edit-label{font-weight:900;font-size:15px;flex:1 1 100%}
   .edit-row input{flex:1 1 160px;min-height:52px;border-radius:13px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-size:17px;padding:0 14px;font-family:inherit}
   .edit-row input:focus{outline:3px solid var(--felt);outline-offset:1px}
-  .chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+  /* 名前が増えても画面が縦に伸び続けないよう、リストの高さに上限を付けて
+     リスト内スクロールにする（「全部表示」で従来どおり全件表示にもできる） */
+  .name-tools{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;margin-top:12px}
+  .name-tools[hidden]{display:none}
+  .name-tools .count{font-size:13px;color:var(--muted);font-weight:700;white-space:nowrap}
+  .name-tools input{
+    flex:1 1 auto;min-height:44px;border-radius:12px;border:2px solid var(--line);
+    background:var(--panel2);color:var(--ink);font-size:16px;padding:0 12px;font-family:inherit;min-width:0;
+  }
+  .name-tools input:focus{outline:3px solid var(--felt);outline-offset:1px}
+  .name-tools .btn.ghost{min-height:44px;padding:0 14px;white-space:nowrap}
+  .name-tools .btn.ghost[hidden]{display:none}
+  .chips{
+    display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;position:relative;
+    max-height:204px;overflow-y:auto;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;padding:2px 4px 2px 2px;
+    scrollbar-width:thin;
+  }
+  .chips.expanded{max-height:none;overflow-y:visible}
+  .chips:empty{margin-top:0}
   .chip{
-    display:inline-flex;align-items:center;gap:4px;border-radius:999px;border:2px solid var(--line);
-    background:var(--panel2);overflow:hidden;min-height:44px;
+    display:inline-flex;align-items:center;gap:2px;border-radius:999px;border:2px solid var(--line);
+    background:var(--panel2);overflow:hidden;min-height:44px;max-width:100%;
     user-select:none;-webkit-user-select:none;
   }
   .chip .drag{
-    border:none;background:transparent;color:var(--muted);font-size:15px;line-height:1;
-    width:30px;min-height:44px;padding:0 0 0 8px;cursor:grab;touch-action:none;flex:none;
+    border:none;background:transparent;color:var(--muted);font-size:14px;line-height:1;
+    width:32px;min-height:44px;padding:0 0 0 4px;cursor:grab;touch-action:none;flex:none;
   }
   .chip .drag:active{cursor:grabbing}
-  .chip .drag:disabled{opacity:.3;cursor:default}
+  .chip .drag.is-disabled{opacity:.3;cursor:pointer}
   .chip .drag:focus-visible{outline:3px solid var(--felt);outline-offset:-3px;border-radius:999px}
   .chip.mine .drag{color:#dcefe0}
   .chip.dragging{
@@ -155,25 +179,29 @@
     border-style:dashed;border-color:var(--gold);background:transparent;flex:none;
   }
   .chip .pick{
-    border:none;background:transparent;color:var(--ink);font-weight:700;font-size:16px;
-    padding:8px 6px 8px 2px;min-height:44px;cursor:pointer;
+    border:none;background:transparent;color:var(--ink);font-weight:700;font-size:15px;
+    padding:8px 2px;min-height:44px;cursor:pointer;flex:1 1 auto;text-align:left;min-width:0;
+    display:inline-flex;align-items:center;gap:5px;overflow-wrap:anywhere;
   }
-  .chip .pick:disabled{opacity:.45;cursor:not-allowed}
+  .chip .pick.is-disabled{opacity:.45;cursor:pointer}
+  .chip .pick:active{background:rgba(46,107,79,.14)}
+  .chip.mine .pick:active{background:rgba(255,255,255,.18)}
   .chip.mine{border-color:var(--felt);background:var(--felt);color:#fff}
   .chip.mine .pick{color:#fff}
   .chip .del{
-    border:none;background:transparent;color:var(--muted);font-size:16px;cursor:pointer;
-    width:36px;min-height:44px;padding:0 8px 0 0;
+    border:none;background:transparent;color:var(--muted);font-size:15px;cursor:pointer;
+    min-width:38px;min-height:44px;padding:0 8px 0 2px;flex:none;
   }
+  .chip .del.armed{background:var(--accent);color:#fff;font-weight:900;font-size:14px}
   .chip.mine .del{color:#dcefe0}
   .chip .edit{
-    border:none;background:transparent;color:var(--muted);font-size:15px;cursor:pointer;
-    width:36px;min-height:44px;padding:0;
+    border:none;background:transparent;color:var(--muted);font-size:14px;cursor:pointer;
+    width:38px;min-height:44px;padding:0;flex:none;
   }
   .chip.mine .edit{color:#dcefe0}
-  .chip .edit:disabled{opacity:.35;cursor:not-allowed}
+  .chip .edit.is-disabled{opacity:.35;cursor:pointer}
   .chip.editing{border-color:var(--gold)}
-  .chip .tag{font-size:11px;font-weight:700;opacity:.8;padding-right:2px}
+  .chip .tag{font-size:11px;font-weight:700;opacity:.8;white-space:nowrap}
   .empty{color:var(--muted);font-size:14px;line-height:1.7;margin:10px 0 0}
   /* ranking */
   .winner{
@@ -186,7 +214,7 @@
   ol.rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
   .rank li{
     display:grid;align-items:center;gap:4px 10px;background:var(--panel2);
-    grid-template-columns:40px minmax(0,1fr) auto 36px;
+    grid-template-columns:40px minmax(0,1fr) auto minmax(44px,auto);
     border:1px solid var(--line);border-radius:15px;padding:10px 12px;min-height:64px;
   }
   .rank .no{grid-row:1 / span 2}
@@ -207,10 +235,11 @@
   .rank .yk small{display:block;font-family:"Zen Kaku Gothic New",sans-serif;font-weight:500;font-size:11.5px;color:var(--muted)}
   .rank .rm{
     border:none;background:transparent;color:var(--muted);font-size:18px;cursor:pointer;
-    width:36px;min-height:44px;flex:none;padding:0;
+    min-width:44px;min-height:48px;flex:none;padding:0 6px;border-radius:10px;
   }
+  .rank .rm.armed{background:var(--accent);color:#fff;font-weight:900;font-size:14px}
   @media(max-width:480px){
-    .rank li{gap:8px;padding:10px}
+    .rank li{gap:8px;padding:10px;grid-template-columns:32px minmax(0,1fr) auto minmax(44px,auto)}
     .rank .no{width:32px;font-size:18px}
     .rank .yk{min-width:64px;font-size:15px}
     .die{width:54px;height:54px}
@@ -280,7 +309,7 @@
   <div class="grid">
     <div>
       <section class="card" aria-label="名前の登録と選択">
-        <h2><span class="ttl">あなたの名前</span> <span class="sub">登録した名前は、リンクを閉じてもホストが変わっても消えません。次回からはリストの名前をタップして選ぶだけです。✎で編集、⠿をドラッグで並び替えできます</span></h2>
+        <h2><span class="ttl">あなたの名前</span> <span class="sub">登録した名前は消えません。タップで参加、✎で編集、⠿で並び替え</span></h2>
         <form class="name-row" id="nameForm">
           <input id="nameInput" type="text" maxlength="16" placeholder="名前を入力（例：たろう）" autocomplete="off" aria-label="名前">
           <button class="btn" id="addNameBtn" type="submit">登録して参加</button>
@@ -292,8 +321,15 @@
           <button class="btn" id="editSave" type="submit">保存</button>
           <button class="btn ghost" id="editCancel" type="button">キャンセル</button>
         </form>
+        <div class="name-tools" id="nameTools" hidden>
+          <span class="count" id="nameCount"></span>
+          <input id="nameSearch" type="search" placeholder="名前で絞り込み" autocomplete="off" aria-label="登録済みの名前を絞り込み">
+          <button type="button" class="btn ghost" id="nameToggle" aria-expanded="false" hidden>全部表示</button>
+        </div>
         <div class="chips" id="nameChips" aria-label="登録済みの名前リスト"></div>
         <p class="empty" id="nameEmpty">まだ名前が登録されていません。上の欄から登録すると、全員の画面のリストに表示され、次に開いたときも残ります。</p>
+        <p class="empty" id="nameFilterEmpty" style="display:none"></p>
+        <p class="empty" id="nameScrollHint" style="display:none">名前が多いため、リスト内をスクロールすると続きが見えます。「全部表示」で全件を一度に表示できます。</p>
         <p class="empty" id="reorderHint" style="display:none">⠿をマウスや指でドラッグすると名前の順番を入れ替えられます（キーボードでは⠿を選んで矢印キー）。並び順は全員の画面に同期します。</p>
       </section>
 
@@ -301,9 +337,9 @@
         <div class="bowl-zone">
           <div class="bowl" id="bowl" aria-label="丼の中のサイコロ"></div>
           <div class="last-roll" id="lastRoll"></div>
-          <button class="roll-btn" id="rollBtn" type="button" disabled>サイコロを振る</button>
+          <button class="roll-btn is-disabled" id="rollBtn" type="button" aria-disabled="true">サイコロを振る</button>
           <br>
-          <button class="reroll-btn" id="rerollBtn" type="button" disabled>振り直し</button>
+          <button class="reroll-btn is-disabled" id="rerollBtn" type="button" aria-disabled="true">振り直し</button>
           <div class="roll-note" id="rollNote"></div>
         </div>
       </section>
@@ -438,6 +474,8 @@
     banner:$("connBanner"), retry:$("retryBtn"), local:$("localBtn"),
     nameForm:$("nameForm"), nameInput:$("nameInput"), addName:$("addNameBtn"),
     myName:$("myName"), chips:$("nameChips"), nameEmpty:$("nameEmpty"), reorderHint:$("reorderHint"),
+    nameTools:$("nameTools"), nameCount:$("nameCount"), nameSearch:$("nameSearch"),
+    nameToggle:$("nameToggle"), nameFilterEmpty:$("nameFilterEmpty"), nameScrollHint:$("nameScrollHint"),
     editForm:$("editForm"), editLabel:$("editLabel"), editInput:$("editInput"),
     editSave:$("editSave"), editCancel:$("editCancel"),
     bowl:$("bowl"), lastRoll:$("lastRoll"), roll:$("rollBtn"), reroll:$("rerollBtn"), rollNote:$("rollNote"),
@@ -458,6 +496,58 @@
     return String(s).replace(/[&<>"']/g, function(c){
       return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
     });
+  }
+
+  /* ===== スマホのタップを取りこぼさないための仕組み =====
+     指が触れている間に一覧を作り直すと、押していたボタン自体が消えて
+     クリックが届かなくなる（スマホで「押しても反応しない」主因）。
+     タップ中は再描画を少しだけ後回しにし、クリックが届いてから描き直す。
+     あわせて、内容が変わっていない部分は作り直さない（下のキャッシュ）。 */
+  var pointerDownAt = 0;
+  var deferredRender = false;
+  var deferredTimer = null;
+  var lastMyNameHTML = null, lastChipsHTML = null;
+  var lastRankHTML = null, lastRerollRankHTML = null, lastWinnerHTML = null;
+  var lastBowlHTML = null, lastRollHTML = null;
+  var rollBlockReason = "", rerollBlockReason = "";
+  var lastReconnectTry = 0;
+  document.addEventListener("pointerdown", function(ev){
+    if(ev.target && ev.target.closest &&
+       ev.target.closest("button,input,select,textarea,a,.chip"))
+      pointerDownAt = Date.now();
+  }, true);
+  function endPointer(){
+    if(!pointerDownAt) return;
+    pointerDownAt = 0;
+    if(deferredRender){
+      clearTimeout(deferredTimer);
+      // クリックは pointerup の直後に届くので、それを待ってから描き直す
+      deferredTimer = setTimeout(function(){
+        if(deferredRender){ deferredRender = false; render(); }
+      }, 90);
+    }
+  }
+  window.addEventListener("pointerup", endPointer, true);
+  window.addEventListener("pointercancel", endPointer, true);
+  window.addEventListener("blur", endPointer);
+  function shouldDeferRender(){
+    // 長押しやスクロール中は止め続けず、1.2秒を過ぎたら通常どおり描く
+    if(pointerDownAt && Date.now()-pointerDownAt < 1200){
+      deferredRender = true;
+      return true;
+    }
+    return false;
+  }
+  // 切断に気づいたら再接続を試みる（スマホでタブを戻したとき・電波が戻ったとき）
+  function tryReconnect(){
+    if(!mqttClient || connected || !everConnected) return;
+    if(role!=="host" && role!=="guest") return;
+    var now = Date.now();
+    if(now-lastReconnectTry < 2500) return;
+    lastReconnectTry = now;
+    if(typeof mqttClient.reconnect === "function"){
+      try{ mqttClient.reconnect(); }catch(e){}
+    }
   }
 
   /* ===== 名前リストの永続化（登録したら消えないようにする） =====
@@ -895,6 +985,13 @@
   // 戻り値: true=その場で完了 / "sent"=ホストへ送信済み（応答待ち） / false=できなかった
   function dispatch(action, opts){
     opts = opts || {};
+    if((role==="host" || role==="guest") && !connected && !opts.silent){
+      // 切断中に送っても届かず「押しても反応しない」状態になるため、
+      // その場で知らせて再接続を試み、押し直してもらう
+      toast("接続が切れています。再接続しています。少し待ってからもう一度押してください");
+      tryReconnect();
+      return false;
+    }
     if(role==="host" || role==="local"){
       var res = applyAndPersist(action, myClientId);
       if(!res.ok){ if(!opts.silent) toast(res.reason||"できませんでした"); return false; }
@@ -931,7 +1028,7 @@
       if(!pending[reqId]) return;
       entry.tries += 1;
       publish(TOPIC.action, {reqId:reqId, from:myClientId, action:action}, 1);
-      if(entry.tries>=4){
+      if(entry.tries>=5){
         entry.timer = setTimeout(function(){
           if(pending[reqId]){
             delete pending[reqId];
@@ -949,9 +1046,9 @@
             }
             if(!entry.silent) toast("送信できませんでした。通信状態を確認してください");
           }
-        }, 3000);
+        }, 2400);
       } else {
-        entry.timer = setTimeout(attempt, 2500);
+        entry.timer = setTimeout(attempt, 1600);
       }
     };
     attempt();
@@ -1180,7 +1277,8 @@
     }
   }
   function tick(){
-    if(role==="local" || role==="offline" || !connected) return;
+    if(role==="local" || role==="offline") return;
+    if(!connected){ tryReconnect(); return; }
     if(Date.now()-lastPresenceSent >= HEARTBEAT_MS) sendPresence();
     // 古い在室情報を掃除する
     var now = Date.now();
@@ -1332,9 +1430,23 @@
         sendPresence();
         publish(TOPIC.hello, {clientId:myClientId}, 0);
         maybeReclaimName(true);
+      } else {
+        tryReconnect();
       }
     }
   });
+  function onReturnToPage(){
+    if(role==="local" || role==="offline") return;
+    if(connected){
+      sendPresence();
+      publish(TOPIC.hello, {clientId:myClientId}, 0);
+      maybeReclaimName(true);
+    } else {
+      tryReconnect();
+    }
+  }
+  window.addEventListener("pageshow", onReturnToPage);
+  window.addEventListener("online", onReturnToPage);
 
   els.retry.addEventListener("click", startSync);
   els.local.addEventListener("click", function(){
@@ -1368,91 +1480,208 @@
   }
 
   function render(){
+    if(shouldDeferRender()){ updateStatus(); return; }
+    deferredRender = false;
     updateStatus();
     renderNames();
     renderBowl();
     renderRanking(); // 振り直しランキングも一緒に描画する
   }
 
+  var lastPickName = null, lastPickAt = 0, suppressDragClickUntil = 0;
+  // 名前リストの表示状態（この画面だけの状態。名前そのものは従来どおり同期・保存される）
+  var nameFilter = "";        // 絞り込み文字（空なら全件）
+  var namesExpanded = false;  // true なら高さ上限なしで全件表示
+  var lastScrolledMyName = null;
+  var NAME_LIST_CAP_PX = 204; // CSS の .chips max-height と合わせる
+  function foldKana(s){
+    // ひらがな／カタカナの違いを吸収して絞り込めるようにする
+    return String(s).toLowerCase().replace(/[ァ-ヶ]/g, function(c){
+      return String.fromCharCode(c.charCodeAt(0) - 0x60);
+    });
+  }
+  function visibleNames(){
+    var q = foldKana(nameFilter.trim());
+    if(!q) return state.names;
+    return state.names.filter(function(name){ return foldKana(name).indexOf(q) >= 0; });
+  }
+  // 件数・絞り込み欄・全部表示ボタン・スクロール案内の表示をそろえる
+  function updateNameTools(visibleCount){
+    var total = state.names.length;
+    els.chips.classList.toggle("expanded", namesExpanded);
+    // 上限を超える分があるときだけ「全部表示／折りたたむ」を出す
+    var overflowing = els.chips.scrollHeight > NAME_LIST_CAP_PX + 4;
+    var showTools = total >= 9 || !!nameFilter || overflowing;
+    els.nameTools.hidden = !showTools;
+    els.nameCount.textContent = nameFilter
+      ? visibleCount+"/"+total+"人"
+      : "全"+total+"人";
+    els.nameCount.setAttribute("aria-label",
+      nameFilter ? "登録済み"+total+"人中"+visibleCount+"人を表示中"
+                 : "登録済み"+total+"人");
+    els.nameToggle.hidden = !(showTools && (overflowing || namesExpanded));
+    els.nameToggle.textContent = namesExpanded ? "折りたたむ" : "全部表示";
+    els.nameToggle.setAttribute("aria-expanded", namesExpanded ? "true" : "false");
+    els.nameScrollHint.style.display =
+      (!namesExpanded && overflowing && visibleCount) ? "" : "none";
+    els.nameFilterEmpty.style.display =
+      (nameFilter && total && !visibleCount) ? "" : "none";
+    if(nameFilter && total && !visibleCount)
+      els.nameFilterEmpty.textContent =
+        "「"+nameFilter.trim()+"」に一致する名前がありません。絞り込みを消すと全員が表示されます。";
+    // スクロール案内と並び替え案内を同時に出して縦を取らない
+    els.reorderHint.style.display =
+      (total>=2 && (nameFilter || namesExpanded || !overflowing)) ? "" : "none";
+    els.reorderHint.textContent = nameFilter
+      ? "絞り込み中は並び替えできません。並び替える場合は絞り込みを消してください。"
+      : "⠿をマウスや指でドラッグすると名前の順番を入れ替えられます（キーボードでは⠿を選んで矢印キー）。並び順は全員の画面に同期します。";
+  }
+  // 自分の名前がリストの見えない位置にあるときだけ、そこまでスクロールする
+  function scrollMyChipIntoView(){
+    if(!myName){ lastScrolledMyName = null; return; }
+    if(myName === lastScrolledMyName) return;
+    var chip = els.chips.querySelector('[data-chipname="'+CSS.escape(myName)+'"]');
+    if(!chip) return; // 絞り込みで隠れている間は次回に回す
+    lastScrolledMyName = myName;
+    if(namesExpanded) return;
+    var top = chip.offsetTop, bottom = top + chip.offsetHeight;
+    if(top < els.chips.scrollTop || bottom > els.chips.scrollTop + els.chips.clientHeight)
+      els.chips.scrollTop = Math.max(0, top - 8);
+  }
+  function nameBlockReason(name){
+    if(role!=="host" && role!=="guest" && role!=="local")
+      return "部屋に接続中です。少し待ってからもう一度押してください";
+    var p = findParticipant(name);
+    if(p && p.owner && p.owner!==myClientId && role!=="local" && isAlivePeer(p.owner))
+      return "「"+name+"」は他の人が使用中です";
+    return "";
+  }
+  function pickName(name){
+    var now = Date.now();
+    if(name===lastPickName && now-lastPickAt < 700) return; // 二重タップ防止
+    lastPickName = name; lastPickAt = now;
+    var reason = nameBlockReason(name);
+    if(reason){ toast(reason); return; }
+    if(name===myName && findParticipant(name)){
+      toast("「"+name+"」として参加中です");
+      return;
+    }
+    if(myName && myName!==name) dispatch({type:"release", name:myName});
+    dispatch({type:"join", name:name});
+  }
+
   function renderNames(){
-    var connected = (role==="host"||role==="guest"||role==="local");
+    if(shouldDeferRender()) return;
+    var ready = (role==="host"||role==="guest"||role==="local");
     if(editingName && state.names.indexOf(editingName)<0) endEdit();
-    els.addName.disabled = !connected;
-    els.nameInput.disabled = !connected;
+    // 接続待ちの間も名前は入力できるようにし、押したときは理由を知らせる
+    els.addName.disabled = false;
+    els.nameInput.disabled = false;
+    var myHTML;
     if(myName){
-      els.myName.innerHTML = (findParticipant(myName)
+      myHTML = (findParticipant(myName)
         ? "あなたは <b>"+esc(myName)+"</b> として参加中です。 "
         : "あなたは <b>"+esc(myName)+"</b> を選択中です。リストの名前をタップすると参加できます。 ") +
         (state.names.indexOf(myName)>=0
           ? '<button type="button" class="btn ghost" id="editMyNameBtn">名前を編集</button> ' : "") +
         '<button type="button" class="btn ghost" id="switchNameBtn">名前を選び直す</button>';
+    } else {
+      myHTML = ready
+        ? "名前を登録するか、下のリストから自分の名前を選んでください。"
+        : "部屋に接続できると名前を登録できます（名前の入力は先にできます）。";
+    }
+    if(myHTML !== lastMyNameHTML){
+      lastMyNameHTML = myHTML;
+      els.myName.innerHTML = myHTML;
       var eb = $("editMyNameBtn");
       if(eb) eb.addEventListener("click", function(){ startEdit(myName); });
       var sw = $("switchNameBtn");
       if(sw) sw.addEventListener("click", function(){
-        dispatch({type:"release", name:myName});
-        toast("名前を選び直せます");
+        if(dispatch({type:"release", name:myName}) !== false)
+          toast("名前を選び直せます");
       });
-    } else {
-      els.myName.innerHTML = connected
-        ? "名前を登録するか、下のリストから自分の名前を選んでください。"
-        : "部屋に接続できると名前を登録できます。";
     }
     els.nameEmpty.style.display = state.names.length ? "none" : "";
-    els.reorderHint.style.display = state.names.length>=2 ? "" : "none";
-    if(dragState) return; // ドラッグ中はチップを作り直さない（掴んでいる要素が消えるため）
-    els.chips.innerHTML = state.names.map(function(name){
+    var shown = visibleNames();
+    if(dragState){ updateNameTools(shown.length); return; } // ドラッグ中はチップを作り直さない（掴んでいる要素が消えるため）
+    var chipsHTML = shown.map(function(name){
       var p = findParticipant(name);
       var taken = p && p.owner && p.owner!==myClientId && role!=="local" && isAlivePeer(p.owner);
       var mine = (name===myName);
       var tag = mine ? '<span class="tag">あなた</span>'
               : taken ? '<span class="tag">使用中</span>'
               : p ? '<span class="tag">参加中</span>' : "";
+      var blocked = (taken || !ready) ? " is-disabled" : "";
+      var armedDel = isArmed("delname:"+name);
       return '<span class="chip'+(mine?" mine":"")+(name===editingName?" editing":"")+'" data-chipname="'+esc(name)+'">' +
-        '<button type="button" class="drag" data-dragname="'+esc(name)+'" title="ドラッグで並び替え" ' +
-          'aria-label="'+esc(name)+'を並び替え（ドラッグ、または矢印キー）"'+
-          (!connected||state.names.length<2?" disabled":"")+">⠿</button>" +
-        '<button type="button" class="pick" data-pick="'+esc(name)+'"'+(taken||!connected?" disabled":"")+">"+esc(name)+"</button>" +
-        tag +
-        '<button type="button" class="edit" data-editname="'+esc(name)+'" aria-label="'+esc(name)+'を編集"'+(taken||!connected?" disabled":"")+">✎</button>" +
-        '<button type="button" class="del" data-delname="'+esc(name)+'" aria-label="'+esc(name)+'をリストから削除">×</button>' +
+        '<button type="button" class="drag'+(!ready||state.names.length<2||nameFilter?" is-disabled":"")+'" data-dragname="'+esc(name)+'" title="'+(nameFilter?"絞り込み中は並び替えできません":"ドラッグで並び替え")+'" ' +
+          'aria-label="'+esc(name)+'を並び替え（ドラッグ、または矢印キー）">⠿</button>' +
+        '<button type="button" class="pick'+blocked+'" data-pick="'+esc(name)+'"'+
+          (blocked?' aria-disabled="true"':"")+">"+esc(name)+tag+"</button>" +
+        '<button type="button" class="edit'+blocked+'" data-editname="'+esc(name)+'" aria-label="'+esc(name)+'を編集"'+
+          (blocked?' aria-disabled="true"':"")+">✎</button>" +
+        '<button type="button" class="del'+(armedDel?" armed":"")+'" data-delname="'+esc(name)+'" aria-label="'+esc(name)+'をリストから削除">'+
+          (armedDel?"本当に？":"×")+"</button>" +
         "</span>";
     }).join("");
+    if(chipsHTML === lastChipsHTML){
+      updateNameTools(shown.length);
+      scrollMyChipIntoView();
+      return; // 変わっていなければ作り直さない（タップを取りこぼさない）
+    }
+    lastChipsHTML = chipsHTML;
+    els.chips.innerHTML = chipsHTML;
+    updateNameTools(shown.length);
+    scrollMyChipIntoView();
     Array.prototype.forEach.call(els.chips.querySelectorAll("[data-pick]"), function(btn){
       btn.addEventListener("click", function(){
-        var name = btn.getAttribute("data-pick");
-        if(name===myName && findParticipant(name)) return;
-        if(myName && myName!==name) dispatch({type:"release", name:myName});
-        dispatch({type:"join", name:name});
+        pickName(btn.getAttribute("data-pick"));
       });
     });
     Array.prototype.forEach.call(els.chips.querySelectorAll("[data-editname]"), function(btn){
       btn.addEventListener("click", function(){
-        startEdit(btn.getAttribute("data-editname"));
+        var name = btn.getAttribute("data-editname");
+        var reason = nameBlockReason(name);
+        if(reason){ toast(reason); return; }
+        startEdit(name);
       });
     });
     Array.prototype.forEach.call(els.chips.querySelectorAll("[data-delname]"), function(btn){
       btn.addEventListener("click", function(){
+        var name = btn.getAttribute("data-delname");
         armConfirm(btn, function(){
-          var name = btn.getAttribute("data-delname");
           if(name===myName) myName = null;
           dispatch({type:"removeName", name:name});
-        });
+        }, "delname:"+name);
       });
     });
     Array.prototype.forEach.call(els.chips.querySelectorAll(".chip"), function(chip){
       chip.addEventListener("pointerdown", function(ev){
-        // 名前・✎・×のボタンは通常操作を優先し、⠿とチップの余白でドラッグを始める
-        if(ev.target.closest && ev.target.closest(".pick,.edit,.del")) return;
+        // ドラッグは⠿を掴んだときだけ。名前の部分はタップとスクロールを優先する
+        if(!ev.target.closest || !ev.target.closest(".drag")) return;
+        if(state.names.length<2) return;
+        if(nameFilter) return; // 絞り込み中は並び替え不可（案内文で知らせる）。タップでの選択はそのまま使える
+        if(role!=="host" && role!=="guest" && role!=="local") return;
         startDrag(ev, chip);
+      });
+      chip.addEventListener("click", function(ev){
+        // チップの余白を押しても名前を選べるようにする
+        if(ev.target.closest && ev.target.closest("button")) return;
+        pickName(chip.getAttribute("data-chipname"));
       });
     });
     Array.prototype.forEach.call(els.chips.querySelectorAll("[data-dragname]"), function(btn){
+      btn.addEventListener("click", function(){
+        // ドラッグせずに⠿を押したとき（名前が1つだけのとき等）は名前を選ぶ
+        if(Date.now() < suppressDragClickUntil) return;
+        pickName(btn.getAttribute("data-dragname"));
+      });
       btn.addEventListener("keydown", function(ev){
         var delta = (ev.key==="ArrowLeft"||ev.key==="ArrowUp") ? -1
                   : (ev.key==="ArrowRight"||ev.key==="ArrowDown") ? 1 : 0;
         if(!delta) return;
         ev.preventDefault();
+        if(nameFilter){ toast("絞り込み中は並び替えできません。絞り込みを消してください"); return; }
         moveNameBy(btn.getAttribute("data-dragname"), delta);
       });
     });
@@ -1489,7 +1718,7 @@
     }
   }
   function startDrag(ev, chip){
-    if(dragState || state.names.length<2) return;
+    if(dragState || state.names.length<2 || nameFilter) return;
     if(ev.pointerType==="mouse" && ev.button!==0) return;
     if(role!=="host" && role!=="guest" && role!=="local") return;
     ev.preventDefault();
@@ -1522,6 +1751,12 @@
     dragState.chip.style.top = (ev.clientY-dragState.offsetY)+"px";
     if(ev.clientY < 56) window.scrollBy(0,-12);
     else if(ev.clientY > window.innerHeight-56) window.scrollBy(0,12);
+    // 高さ上限でスクロールするリスト内でも、端まで引っ張れば続きへ運べるようにする
+    if(!namesExpanded && els.chips.scrollHeight > els.chips.clientHeight){
+      var cr = els.chips.getBoundingClientRect();
+      if(ev.clientY >= cr.top && ev.clientY < cr.top + 40) els.chips.scrollTop -= 14;
+      else if(ev.clientY <= cr.bottom && ev.clientY > cr.bottom - 40) els.chips.scrollTop += 14;
+    }
     // ポインターの位置から、プレースホルダを入れる場所を決める（行の折り返しに対応）
     var chips = els.chips.querySelectorAll(".chip:not(.chip-placeholder)");
     var before = null;
@@ -1548,8 +1783,12 @@
     d.placeholder.remove();
     d.chip.classList.remove("dragging");
     d.chip.style.width = d.chip.style.height = d.chip.style.left = d.chip.style.top = "";
-    if(commit && d.moved && commitReorder(order)) return;
+    if(commit && d.moved){
+      suppressDragClickUntil = Date.now() + 700;
+      if(commitReorder(order)) return;
+    }
     renderNames(); // 動かさなかった／キャンセル時は元の並びで描き直す
+    if(commit && !d.moved) pickName(d.name); // ⠿を押しただけなら名前を選ぶ
   }
   window.addEventListener("pointerup", function(ev){ finishDrag(ev, true); });
   window.addEventListener("pointercancel", function(ev){ finishDrag(ev, false); });
@@ -1580,6 +1819,7 @@
           }
           ticks++;
           var fake = [1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];
+          lastBowlHTML = null;
           els.bowl.innerHTML = fake.map(function(v){ return dieHTML(v,false,true); }).join("");
           if(ticks>=6){
             clearInterval(animTimer); animTimer = null;
@@ -1587,21 +1827,25 @@
             renderBowl(); renderRanking();
           }
         }, 90);
-        els.lastRoll.innerHTML = '<div class="who">'+esc(lr.name)+' さんが振っています…</div>';
+        lastRollHTML = '<div class="who">'+esc(lr.name)+' さんが振っています…</div>';
+        els.lastRoll.innerHTML = lastRollHTML;
         updateRollBtn();
         return;
       }
     }
     if(!animating){
-      els.bowl.innerHTML = dice.map(function(v){ return dieHTML(v,false,false); }).join("");
+      var bowlHTML = dice.map(function(v){ return dieHTML(v,false,false); }).join("");
+      if(bowlHTML !== lastBowlHTML){ lastBowlHTML = bowlHTML; els.bowl.innerHTML = bowlHTML; }
+      var rollHTML;
       if(lr){
         var note = lr.finished ? "確定" : "目なし・あと"+(MAX_THROWS-lr.throws)+"回振り直せます";
-        els.lastRoll.innerHTML =
+        rollHTML =
           '<div class="who">'+esc(lr.name)+' さんの出目（'+lr.throws+'投目・'+note+'）</div>' +
           '<div class="yaku">'+esc(lr.yaku)+"</div>";
       } else {
-        els.lastRoll.innerHTML = '<div class="hint">丼の中でサイコロ3個を振ります。<br>名前を選んで「サイコロを振る」を押してください。</div>';
+        rollHTML = '<div class="hint">丼の中でサイコロ3個を振ります。<br>名前を選んで「サイコロを振る」を押してください。</div>';
       }
+      if(rollHTML !== lastRollHTML){ lastRollHTML = rollHTML; els.lastRoll.innerHTML = rollHTML; }
     }
     updateRollBtn();
   }
@@ -1616,45 +1860,61 @@
                         (me && me.lastEntryId && me.lastEntryId!==pendingRollEntryId))){
       pendingRoll = false;
     }
-    var connected = (role==="host"||role==="guest"||role==="local");
+    var ready = (role==="host"||role==="guest"||role==="local");
     // 止めるのは自分の出目のアニメーション中だけ。他の人が振っている間も振れる。
     var animatingMine = animating && animatingRoll && myName && animatingRoll.name===myName;
+    // ボタンは無効化せず、押せないときは押したときに理由を知らせる
+    // （無効なボタンはスマホで押しても全く反応せず、壊れたように見えるため）
+    els.roll.disabled = false;
+    els.reroll.disabled = false;
     // 振り直しは確定後に自分の出目だけを振り直すボタン（目なし中は上のボタンで振り直せる）
-    var canReroll = connected && !animatingMine && !pendingRoll && !!me && me.finished &&
+    var canReroll = ready && !animatingMine && !pendingRoll && !!me && me.finished &&
                     renamePendingOld!==myName;
-    els.reroll.disabled = !canReroll;
+    els.reroll.classList.toggle("is-disabled", !canReroll);
+    els.reroll.setAttribute("aria-disabled", canReroll ? "false" : "true");
     els.reroll.textContent = canReroll ? "振り直し（自分の出目だけ）" : "振り直し";
-    if(!connected){
-      els.roll.disabled = true;
+    rerollBlockReason = canReroll ? ""
+      : !ready ? "部屋に接続中です。少し待ってからもう一度押してください"
+      : animatingMine ? "今サイコロを振っています"
+      : pendingRoll ? "送信中です。少し待ってください"
+      : renamePendingOld===myName ? "名前を変更しています。少し待ってください"
+      : !me ? "先に名前を登録するか、リストから選んでください"
+      : "役が確定してから振り直せます（目なしの間は上のボタンで振り直せます）";
+    var canRoll = false;
+    if(!ready){
       els.roll.textContent = "サイコロを振る";
       els.rollNote.textContent = "部屋に接続中です…";
+      rollBlockReason = "部屋に接続中です。少し待ってからもう一度押してください";
     } else if(animatingMine){
-      els.roll.disabled = true;
       els.roll.textContent = "振っています…";
       els.rollNote.textContent = "";
+      rollBlockReason = "今サイコロを振っています";
     } else if(pendingRoll){
-      els.roll.disabled = true;
       els.roll.textContent = "送信中…";
       els.rollNote.textContent = "";
+      rollBlockReason = "送信中です。少し待ってください";
     } else if(renamePendingOld && renamePendingOld===myName){
-      els.roll.disabled = true;
       els.roll.textContent = "サイコロを振る";
       els.rollNote.textContent = "名前を変更しています…";
+      rollBlockReason = "名前を変更しています。少し待ってください";
     } else if(!myName || !me){
-      els.roll.disabled = true;
       els.roll.textContent = "サイコロを振る";
       els.rollNote.textContent = "先に名前を登録するか、リストから選んでください";
+      rollBlockReason = "先に名前を登録するか、リストから自分の名前を選んでください";
     } else if(me.finished){
-      els.roll.disabled = true;
       els.roll.textContent = "確定："+me.yaku;
       els.rollNote.textContent = "「振り直し」で自分の出目だけ振り直せます。全員の結果がそろうと優勝が決まります" +
         (animating ? "／他の人が振っている間でも振り直せます" : "");
+      rollBlockReason = "すでに確定しています。振り直す場合は下の「振り直し」を押してください";
     } else {
-      els.roll.disabled = false;
+      canRoll = true;
+      rollBlockReason = "";
       els.roll.textContent = me.throws>0 ? "振り直す（あと"+(MAX_THROWS-me.throws)+"回）" : "サイコロを振る";
       els.rollNote.textContent = myName+" さんの番です（"+(me.throws+1)+"投目）" +
         (animating ? "／他の人が振っている間でも振れます" : "");
     }
+    els.roll.classList.toggle("is-disabled", !canRoll);
+    els.roll.setAttribute("aria-disabled", canRoll ? "false" : "true");
   }
 
   function sortedParticipants(){
@@ -1720,38 +1980,46 @@
         '<div class="dice">'+diceHtml+"</div>" +
         '<div class="yk">'+yk+"</div>" +
         (showRemove
-          ? '<button type="button" class="rm" data-remove="'+esc(p.name)+'" aria-label="'+esc(p.name)+'を参加者から外す">×</button>'
+          ? '<button type="button" class="rm'+(isArmed("removeplayer:"+p.name)?" armed":"")+'" data-remove="'+esc(p.name)+'" aria-label="'+esc(p.name)+'を参加者から外す">'+
+            (isArmed("removeplayer:"+p.name)?"本当に？":"×")+"</button>"
           : "") +
         "</li>";
     }).join("");
   }
 
   function renderRanking(){
+    if(shouldDeferRender()) return;
     els.roundLabel.textContent = "第"+state.round+"回戦・参加者"+state.participants.length+"人";
     els.rankEmpty.style.display = state.participants.length ? "none" : "";
     var sorted = sortedParticipants();
     var allDone = !animating && sorted.length>0 && sorted.every(function(p){ return p.finished; });
+    var winnerHTML = "";
     if(allDone){
       var top = sorted[0].score;
       var winners = sorted.filter(function(p){ return p.score===top; });
-      els.winner.innerHTML = '<div class="t">優勝</div><div class="n">' +
+      winnerHTML = '<div class="t">優勝</div><div class="n">' +
         winners.map(function(p){ return esc(p.name); }).join("・") +
         "（"+esc(winners[0].yaku)+"）</div>";
-      els.winner.classList.add("show");
-    } else {
-      els.winner.classList.remove("show");
-      els.winner.innerHTML = "";
     }
-    els.rank.innerHTML = rankRowsHTML(sorted, true, allDone);
-    Array.prototype.forEach.call(els.rank.querySelectorAll("[data-remove]"), function(btn){
-      btn.addEventListener("click", function(){
-        armConfirm(btn, function(){
+    if(winnerHTML !== lastWinnerHTML){
+      lastWinnerHTML = winnerHTML;
+      els.winner.innerHTML = winnerHTML;
+    }
+    els.winner.classList.toggle("show", !!winnerHTML);
+    var rankHTML = rankRowsHTML(sorted, true, allDone);
+    if(rankHTML !== lastRankHTML){
+      lastRankHTML = rankHTML;
+      els.rank.innerHTML = rankHTML;
+      Array.prototype.forEach.call(els.rank.querySelectorAll("[data-remove]"), function(btn){
+        btn.addEventListener("click", function(){
           var name = btn.getAttribute("data-remove");
-          if(name===myName) myName = null;
-          dispatch({type:"removePlayer", name:name});
+          armConfirm(btn, function(){
+            if(name===myName) myName = null;
+            dispatch({type:"removePlayer", name:name});
+          }, "removeplayer:"+name);
         });
       });
-    });
+    }
     renderRerollRanking(sorted);
   }
 
@@ -1764,7 +2032,11 @@
     els.rerollRankEmpty.style.display = rerolled.length ? "none" : "";
     var allDone = !animating && rerolled.length>0 &&
       rerolled.every(function(p){ return p.finished; });
-    els.rerollRank.innerHTML = rankRowsHTML(rerolled, false, allDone);
+    var rerollHTML = rankRowsHTML(rerolled, false, allDone);
+    if(rerollHTML !== lastRerollRankHTML){
+      lastRerollRankHTML = rerollHTML;
+      els.rerollRank.innerHTML = rerollHTML;
+    }
   }
 
   /* ===== 操作 ===== */
@@ -1813,65 +2085,94 @@
       updateRollBtn();
     }
   });
+  els.nameSearch.addEventListener("input", function(){
+    nameFilter = els.nameSearch.value;
+    els.chips.scrollTop = 0;
+    renderNames();
+  });
+  els.nameToggle.addEventListener("click", function(){
+    namesExpanded = !namesExpanded;
+    renderNames();
+    if(!namesExpanded){ lastScrolledMyName = null; scrollMyChipIntoView(); }
+  });
   els.nameForm.addEventListener("submit", function(ev){
     ev.preventDefault();
     var name = els.nameInput.value.trim();
-    if(!name){ toast("名前を入力してください"); return; }
+    if(!name){ toast("名前を入力してください"); els.nameInput.focus(); return; }
+    if(role!=="host" && role!=="guest" && role!=="local"){
+      toast("部屋に接続中です。少し待ってからもう一度押してください");
+      return;
+    }
     if(myName && myName!==name) dispatch({type:"release", name:myName});
-    dispatch({type:"join", name:name});
-    els.nameInput.value = "";
+    if(dispatch({type:"join", name:name}) !== false) els.nameInput.value = "";
   });
   els.roll.addEventListener("click", function(){
+    updateRollBtn();
+    if(rollBlockReason){ toast(rollBlockReason); return; }
     if(!myName) return;
-    els.roll.disabled = true;
     dispatch({type:"roll", name:myName});
     // 失敗時や他の人のアニメーション中でも、ボタン状態を正しく戻す
     updateRollBtn();
   });
   els.reroll.addEventListener("click", function(){
+    updateRollBtn();
+    if(rerollBlockReason){ toast(rerollBlockReason); return; }
     if(!myName) return;
-    els.reroll.disabled = true;
     dispatch({type:"reroll", name:myName});
     updateRollBtn();
   });
 
-  // 誤操作防止：1回目で「本当に？」に変わり、もう1回押すと実行
-  var armed = new WeakMap();
-  function armConfirm(btn, fn){
-    if(armed.get(btn)){
-      armed.delete(btn);
+  // 誤操作防止：1回目で「本当に？」に変わり、もう1回押すと実行。
+  // 確認状態はボタン要素ではなくキーで持つ。再描画でボタンが作り直されても
+  // 「本当に？」のまま残るので、2回目のタップが必ず実行になる
+  // （以前は再描画のたびに確認がリセットされ、何回押しても実行されなかった）。
+  var armedKeys = {};
+  function isArmed(key){ return !!armedKeys[key]; }
+  function armConfirm(btn, fn, key){
+    key = key || btn.id || btn.textContent;
+    if(armedKeys[key]){
+      clearTimeout(armedKeys[key]);
+      delete armedKeys[key];
+      if(btn.isConnected){
+        btn.classList.remove("armed");
+        if(btn.dataset.originalText) btn.textContent = btn.dataset.originalText;
+      }
       fn();
       return;
     }
-    var original = btn.textContent;
-    armed.set(btn, true);
+    btn.dataset.originalText = btn.textContent;
     btn.textContent = btn.classList.contains("danger") ? "本当に実行しますか？" : "本当に？";
     btn.classList.add("armed");
-    setTimeout(function(){
-      if(armed.get(btn)){
-        armed.delete(btn);
-        btn.textContent = original;
+    toast("もう一度押すと実行します");
+    armedKeys[key] = setTimeout(function(){
+      delete armedKeys[key];
+      if(btn.isConnected){
+        btn.textContent = btn.dataset.originalText || btn.textContent;
         btn.classList.remove("armed");
       }
-    }, 3500);
+      renderNames();
+      renderRanking();
+    }, 4000);
   }
   els.nextRound.addEventListener("click", function(){
-    dispatch({type:"nextRound"});
-    toast("次の回戦になりました");
+    if(dispatch({type:"nextRound"}) !== false) toast("次の回戦になりました");
   });
   els.resetPlayers.addEventListener("click", function(){
     armConfirm(els.resetPlayers, function(){
-      dispatch({type:"resetPlayers"});
-      toast("参加者をリセットしました（名前リストは残っています）");
-    });
+      if(dispatch({type:"resetPlayers"}) !== false)
+        toast("参加者をリセットしました（名前リストは残っています）");
+    }, "resetPlayers");
   });
   els.clearNames.addEventListener("click", function(){
     armConfirm(els.clearNames, function(){
+      var prevName = myName;
       myName = null;
-      dispatch({type:"clearNames"});
-      toast("名前リストも消しました");
-    });
+      if(dispatch({type:"clearNames"}) !== false) toast("名前リストも消しました");
+      else myName = prevName;
+    }, "clearNames");
   });
+
+  window.addEventListener("resize", function(){ renderNames(); });
 
   /* ===== 開始 ===== */
   render();
