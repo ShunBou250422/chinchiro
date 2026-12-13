@@ -89,6 +89,12 @@
     font-size:22px;font-weight:900;letter-spacing:.06em;box-shadow:0 8px 20px rgba(0,0,0,.30);
   }
   .roll-btn:disabled{background:#8a958c;box-shadow:none;cursor:not-allowed;opacity:.75}
+  .reroll-btn{
+    margin-top:10px;width:min(340px,100%);min-height:50px;border-radius:14px;cursor:pointer;
+    background:transparent;color:#eef7ee;border:2px solid rgba(238,247,238,.6);
+    font-family:"Zen Maru Gothic",sans-serif;font-size:17px;font-weight:900;letter-spacing:.06em;
+  }
+  .reroll-btn:disabled{opacity:.4;cursor:not-allowed}
   .roll-note{font-size:13px;opacity:.85;margin-top:9px;min-height:18px}
   /* name entry */
   .name-row{display:flex;gap:10px;flex-wrap:wrap}
@@ -229,6 +235,8 @@
           <div class="bowl" id="bowl" aria-label="丼の中のサイコロ"></div>
           <div class="last-roll" id="lastRoll"></div>
           <button class="roll-btn" id="rollBtn" type="button" disabled>サイコロを振る</button>
+          <br>
+          <button class="reroll-btn" id="rerollBtn" type="button" disabled>振り直し</button>
           <div class="roll-note" id="rollNote"></div>
         </div>
       </section>
@@ -264,6 +272,7 @@
           <b>ピンゾロ</b>（1・1・1）＞ <b>ゾロ目</b>（6が最強）＞ <b>シゴロ</b>（4・5・6）＞
           <b>◯の目</b>（ペア＋残り1個、6が最強）＞ <b>目なし</b> ＞ <b>ヒフミ</b>（1・2・3）<br>
           目なしのときは、合計3回まで振り直せます。3回とも目なしなら「目なし」で確定です。
+          確定した後も「振り直し」ボタンで自分の出目だけ振り直せます（投数は最初から数え直します）。
         </p>
       </section>
     </div>
@@ -320,6 +329,7 @@
   var pendingRoll = false;
   var pendingRollBaseline = 0; // 送信時点の最新出目ID（自分の結果が届いたか判定する）
   var pendingRollThrows = 0;   // 送信時点の自分の投数
+  var pendingRollEntryId = null; // 送信時点の自分の最新出目ID（振り直しでも反映を判定できる）
   var pendingRollSeq = 0;
   var lastPresenceSent = 0;
   var lastHostStateSent = 0;
@@ -336,7 +346,7 @@
     banner:$("connBanner"), retry:$("retryBtn"), local:$("localBtn"),
     nameForm:$("nameForm"), nameInput:$("nameInput"), addName:$("addNameBtn"),
     myName:$("myName"), chips:$("nameChips"), nameEmpty:$("nameEmpty"),
-    bowl:$("bowl"), lastRoll:$("lastRoll"), roll:$("rollBtn"), rollNote:$("rollNote"),
+    bowl:$("bowl"), lastRoll:$("lastRoll"), roll:$("rollBtn"), reroll:$("rerollBtn"), rollNote:$("rollNote"),
     roundLabel:$("roundLabel"), winner:$("winner"), rank:$("rankList"), rankEmpty:$("rankEmpty"),
     nextRound:$("nextRoundBtn"), resetPlayers:$("resetPlayersBtn"), clearNames:$("clearNamesBtn"),
     log:$("logList"), logEmpty:$("logEmpty"), toast:$("toast")
@@ -373,6 +383,23 @@
       if(state.participants[i].name===name) return state.participants[i];
     return null;
   }
+  // サイコロを1回振って結果を参加者と履歴に反映する
+  function performRoll(p, isReroll){
+    var dice = [1+Math.floor(Math.random()*6), 1+Math.floor(Math.random()*6), 1+Math.floor(Math.random()*6)];
+    var j = judge(dice);
+    p.dice = dice; p.throws += 1;
+    if(j.menashi && p.throws < MAX_THROWS){
+      p.yaku = "目なし"; p.score = null; p.finished = false;
+    } else {
+      p.yaku = j.yaku; p.score = j.score; p.finished = true;
+    }
+    var entry = {id:Date.now()+Math.random(), name:p.name, dice:dice, yaku:p.yaku,
+                 finished:p.finished, throws:p.throws, round:state.round, reroll:!!isReroll};
+    p.lastEntryId = entry.id;
+    state.lastRoll = entry;
+    state.log.unshift(entry);
+    if(state.log.length>30) state.log.length = 30;
+  }
   // 戻り値: {ok, reason}
   function applyAction(a, fromPeerId){
     var p, name;
@@ -385,7 +412,7 @@
           return {ok:false, reason:"「"+name+"」は他の人が使用中です"};
         if(state.names.indexOf(name)<0) state.names.push(name);
         if(!p){
-          p = {name:name, dice:[], yaku:"", score:null, throws:0, finished:false, owner:fromPeerId};
+          p = {name:name, dice:[], yaku:"", score:null, throws:0, finished:false, owner:fromPeerId, lastEntryId:null};
           state.participants.push(p);
         } else {
           p.owner = fromPeerId;
@@ -399,25 +426,21 @@
         p = findParticipant(a.name);
         if(!p) return {ok:false, reason:"参加していません"};
         if(p.owner!==fromPeerId) return {ok:false, reason:"自分の名前を選んでから振ってください"};
-        if(p.finished) return {ok:false, reason:"すでに確定しています"};
-        var dice = [1+Math.floor(Math.random()*6), 1+Math.floor(Math.random()*6), 1+Math.floor(Math.random()*6)];
-        var j = judge(dice);
-        p.dice = dice; p.throws += 1;
-        if(j.menashi && p.throws < MAX_THROWS){
-          p.yaku = "目なし"; p.score = null; p.finished = false;
-        } else {
-          p.yaku = j.yaku; p.score = j.score; p.finished = true;
-        }
-        var entry = {id:Date.now()+Math.random(), name:p.name, dice:dice, yaku:p.yaku,
-                     finished:p.finished, throws:p.throws, round:state.round};
-        state.lastRoll = entry;
-        state.log.unshift(entry);
-        if(state.log.length>30) state.log.length = 30;
+        if(p.finished) return {ok:false, reason:"すでに確定しています。振り直す場合は「振り直し」を押してください"};
+        performRoll(p, false);
+        return {ok:true};
+      case "reroll": // 確定後、自分の出目だけを最初から振り直す
+        p = findParticipant(a.name);
+        if(!p) return {ok:false, reason:"参加していません"};
+        if(p.owner!==fromPeerId) return {ok:false, reason:"自分の名前を選んでから振ってください"};
+        if(!p.finished) return {ok:false, reason:"確定してから振り直せます"};
+        p.throws = 0; p.dice = []; p.yaku = ""; p.score = null; p.finished = false;
+        performRoll(p, true);
         return {ok:true};
       case "nextRound":
         state.round += 1;
         state.participants.forEach(function(x){
-          x.dice=[]; x.yaku=""; x.score=null; x.throws=0; x.finished=false;
+          x.dice=[]; x.yaku=""; x.score=null; x.throws=0; x.finished=false; x.lastEntryId=null;
         });
         state.lastRoll = null;
         return {ok:true};
@@ -524,13 +547,14 @@
     var reqId = myClientId + "-" + Date.now().toString(36) + "-" + Math.random().toString(16).slice(2,8);
     var entry = { action:action, tries:0, silent:!!opts.silent, timer:null, rollSeq:0 };
     pending[reqId] = entry;
-    if(action.type==="roll"){
+    if(action.type==="roll" || action.type==="reroll"){
       pendingRoll = true;
       pendingRollSeq += 1;
       entry.rollSeq = pendingRollSeq;
       pendingRollBaseline = state.lastRoll ? state.lastRoll.id : 0;
       var me0 = myParticipant();
       pendingRollThrows = me0 ? me0.throws : 0;
+      pendingRollEntryId = me0 ? (me0.lastEntryId || null) : null;
       updateRollBtn();
     }
     var attempt = function(){
@@ -541,7 +565,7 @@
         entry.timer = setTimeout(function(){
           if(pending[reqId]){
             delete pending[reqId];
-            if(action.type==="roll" && pendingRollSeq===entry.rollSeq){
+            if((action.type==="roll" || action.type==="reroll") && pendingRollSeq===entry.rollSeq){
               pendingRoll = false; updateRollBtn();
             }
             if(!entry.silent) toast("送信できませんでした。通信状態を確認してください");
@@ -557,7 +581,7 @@
     if(!msg || msg.to!==myClientId) return;
     var entry = pending[msg.reqId];
     if(entry){ clearTimeout(entry.timer); delete pending[msg.reqId]; }
-    if(msg.action==="roll" && entry && pendingRollSeq===entry.rollSeq){
+    if((msg.action==="roll" || msg.action==="reroll") && entry && pendingRollSeq===entry.rollSeq){
       if(!msg.ok){
         pendingRoll = false;
       } else {
@@ -987,12 +1011,17 @@
     // （他の人の出目で上書きされていても、自分の投数が増えていれば反映済み）
     if(pendingRoll && ((state.lastRoll && myName && state.lastRoll.name===myName &&
                          state.lastRoll.id!==pendingRollBaseline) ||
-                        (me && me.throws>pendingRollThrows))){
+                        (me && me.throws>pendingRollThrows) ||
+                        (me && me.lastEntryId && me.lastEntryId!==pendingRollEntryId))){
       pendingRoll = false;
     }
     var connected = (role==="host"||role==="guest"||role==="local");
     // 止めるのは自分の出目のアニメーション中だけ。他の人が振っている間も振れる。
     var animatingMine = animating && animatingRoll && myName && animatingRoll.name===myName;
+    // 振り直しは確定後に自分の出目だけを振り直すボタン（目なし中は上のボタンで振り直せる）
+    var canReroll = connected && !animatingMine && !pendingRoll && !!me && me.finished;
+    els.reroll.disabled = !canReroll;
+    els.reroll.textContent = canReroll ? "振り直し（自分の出目だけ）" : "振り直し";
     if(!connected){
       els.roll.disabled = true;
       els.roll.textContent = "サイコロを振る";
@@ -1012,7 +1041,8 @@
     } else if(me.finished){
       els.roll.disabled = true;
       els.roll.textContent = "確定："+me.yaku;
-      els.rollNote.textContent = "全員の結果がそろうと優勝が決まります。次の回戦は下のリセットから";
+      els.rollNote.textContent = "「振り直し」で自分の出目だけ振り直せます。全員の結果がそろうと優勝が決まります" +
+        (animating ? "／他の人が振っている間でも振り直せます" : "");
     } else {
       els.roll.disabled = false;
       els.roll.textContent = me.throws>0 ? "振り直す（あと"+(MAX_THROWS-me.throws)+"回）" : "サイコロを振る";
@@ -1094,7 +1124,7 @@
       : state.log;
     els.logEmpty.style.display = entries.length ? "none" : "";
     els.log.innerHTML = entries.slice(0,10).map(function(e){
-      return "<li>第"+e.round+"回戦 <b>"+esc(e.name)+"</b>："+e.dice.join("・")+" → <b>"+esc(e.yaku)+"</b>（"+e.throws+"投目）</li>";
+      return "<li>第"+e.round+"回戦 <b>"+esc(e.name)+"</b>："+e.dice.join("・")+" → <b>"+esc(e.yaku)+"</b>（"+e.throws+"投目"+(e.reroll?"・振り直し":"")+"）</li>";
     }).join("");
   }
 
@@ -1112,6 +1142,12 @@
     els.roll.disabled = true;
     dispatch({type:"roll", name:myName});
     // 失敗時や他の人のアニメーション中でも、ボタン状態を正しく戻す
+    updateRollBtn();
+  });
+  els.reroll.addEventListener("click", function(){
+    if(!myName) return;
+    els.reroll.disabled = true;
+    dispatch({type:"reroll", name:myName});
     updateRollBtn();
   });
 
