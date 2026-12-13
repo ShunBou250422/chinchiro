@@ -123,10 +123,27 @@
   .chip{
     display:inline-flex;align-items:center;gap:4px;border-radius:999px;border:2px solid var(--line);
     background:var(--panel2);overflow:hidden;min-height:44px;
+    user-select:none;-webkit-user-select:none;
+  }
+  .chip .drag{
+    border:none;background:transparent;color:var(--muted);font-size:15px;line-height:1;
+    width:30px;min-height:44px;padding:0 0 0 8px;cursor:grab;touch-action:none;flex:none;
+  }
+  .chip .drag:active{cursor:grabbing}
+  .chip .drag:disabled{opacity:.3;cursor:default}
+  .chip .drag:focus-visible{outline:3px solid var(--felt);outline-offset:-3px;border-radius:999px}
+  .chip.mine .drag{color:#dcefe0}
+  .chip.dragging{
+    position:fixed;margin:0;z-index:50;pointer-events:none;opacity:.96;
+    box-shadow:0 14px 30px rgba(0,0,0,.35);transform:rotate(-1.5deg) scale(1.05);
+    border-color:var(--gold);
+  }
+  .chip-placeholder{
+    border-style:dashed;border-color:var(--gold);background:transparent;flex:none;
   }
   .chip .pick{
     border:none;background:transparent;color:var(--ink);font-weight:700;font-size:16px;
-    padding:8px 6px 8px 16px;min-height:44px;cursor:pointer;
+    padding:8px 6px 8px 2px;min-height:44px;cursor:pointer;
   }
   .chip .pick:disabled{opacity:.45;cursor:not-allowed}
   .chip.mine{border-color:var(--felt);background:var(--felt);color:#fff}
@@ -232,7 +249,7 @@
   <div class="grid">
     <div>
       <section class="card" aria-label="名前の登録と選択">
-        <h2><span class="ttl">あなたの名前</span> <span class="sub">登録した名前はリストに残り、次回からタップで選べます。✎で名前を編集できます</span></h2>
+        <h2><span class="ttl">あなたの名前</span> <span class="sub">登録した名前はリストに残り、次回からタップで選べます。✎で編集、⠿をドラッグで並び替えできます</span></h2>
         <form class="name-row" id="nameForm">
           <input id="nameInput" type="text" maxlength="16" placeholder="名前を入力（例：たろう）" autocomplete="off" aria-label="名前">
           <button class="btn" id="addNameBtn" type="submit">登録して参加</button>
@@ -246,6 +263,7 @@
         </form>
         <div class="chips" id="nameChips" aria-label="登録済みの名前リスト"></div>
         <p class="empty" id="nameEmpty">まだ名前が登録されていません。上の欄から登録すると、全員の画面のリストにも表示されます。</p>
+        <p class="empty" id="reorderHint" style="display:none">⠿をマウスや指でドラッグすると名前の順番を入れ替えられます（キーボードでは⠿を選んで矢印キー）。並び順は全員の画面に同期します。</p>
       </section>
 
       <section class="card" aria-label="サイコロ">
@@ -366,7 +384,7 @@
     statusDot:$("statusDot"), statusText:$("statusText"),
     banner:$("connBanner"), retry:$("retryBtn"), local:$("localBtn"),
     nameForm:$("nameForm"), nameInput:$("nameInput"), addName:$("addNameBtn"),
-    myName:$("myName"), chips:$("nameChips"), nameEmpty:$("nameEmpty"),
+    myName:$("myName"), chips:$("nameChips"), nameEmpty:$("nameEmpty"), reorderHint:$("reorderHint"),
     editForm:$("editForm"), editLabel:$("editLabel"), editInput:$("editInput"),
     editSave:$("editSave"), editCancel:$("editCancel"),
     bowl:$("bowl"), lastRoll:$("lastRoll"), roll:$("rollBtn"), reroll:$("rerollBtn"), rollNote:$("rollNote"),
@@ -498,6 +516,21 @@
         state.log.forEach(function(e){ if(e.name===oldName) e.name = newName; });
         if(state.lastRoll && state.lastRoll.name===oldName) state.lastRoll.name = newName;
         return {ok:true, name:newName, oldName:oldName};
+      case "reorderNames": // 登録した名前の並び順を変更（参加者の並びもそろえる）
+        if(!Array.isArray(a.names) || !a.names.length)
+          return {ok:false, reason:"並び順を変更できませんでした"};
+        var seen = {}, next = [];
+        a.names.forEach(function(n){
+          n = String(n);
+          if(state.names.indexOf(n)>=0 && !seen[n]){ seen[n] = true; next.push(n); }
+        });
+        // 送信中に追加された名前は末尾に残す（消えないようにする）
+        state.names.forEach(function(n){ if(!seen[n]) next.push(n); });
+        state.names = next;
+        state.participants.sort(function(x,y){
+          return state.names.indexOf(x.name) - state.names.indexOf(y.name);
+        });
+        return {ok:true};
       case "removeName":
         state.names = state.names.filter(function(n){ return n!==a.name; });
         state.participants = state.participants.filter(function(x){ return x.name!==a.name; });
@@ -651,7 +684,9 @@
       renamePendingOld = null;
       renamePendingNew = null;
     }
-    if(msg.ok && msg.action==="join"){
+    if(msg.ok && msg.action==="reorderNames"){
+      toast("名前の順番を変更しました");
+    } else if(msg.ok && msg.action==="join"){
       myName = msg.name;
     } else if(msg.ok && msg.action==="rename"){
       if(myName===msg.oldName) myName = msg.name;
@@ -996,6 +1031,8 @@
         : "部屋に接続できると名前を登録できます。";
     }
     els.nameEmpty.style.display = state.names.length ? "none" : "";
+    els.reorderHint.style.display = state.names.length>=2 ? "" : "none";
+    if(dragState) return; // ドラッグ中はチップを作り直さない（掴んでいる要素が消えるため）
     els.chips.innerHTML = state.names.map(function(name){
       var p = findParticipant(name);
       var taken = p && p.owner && p.owner!==myClientId && role!=="local" && isAlivePeer(p.owner);
@@ -1003,7 +1040,10 @@
       var tag = mine ? '<span class="tag">あなた</span>'
               : taken ? '<span class="tag">使用中</span>'
               : p ? '<span class="tag">参加中</span>' : "";
-      return '<span class="chip'+(mine?" mine":"")+(name===editingName?" editing":"")+'">' +
+      return '<span class="chip'+(mine?" mine":"")+(name===editingName?" editing":"")+'" data-chipname="'+esc(name)+'">' +
+        '<button type="button" class="drag" data-dragname="'+esc(name)+'" title="ドラッグで並び替え" ' +
+          'aria-label="'+esc(name)+'を並び替え（ドラッグ、または矢印キー）"'+
+          (!connected||state.names.length<2?" disabled":"")+">⠿</button>" +
         '<button type="button" class="pick" data-pick="'+esc(name)+'"'+(taken||!connected?" disabled":"")+">"+esc(name)+"</button>" +
         tag +
         '<button type="button" class="edit" data-editname="'+esc(name)+'" aria-label="'+esc(name)+'を編集"'+(taken||!connected?" disabled":"")+">✎</button>" +
@@ -1032,7 +1072,119 @@
         });
       });
     });
+    Array.prototype.forEach.call(els.chips.querySelectorAll(".chip"), function(chip){
+      chip.addEventListener("pointerdown", function(ev){
+        // 名前・✎・×のボタンは通常操作を優先し、⠿とチップの余白でドラッグを始める
+        if(ev.target.closest && ev.target.closest(".pick,.edit,.del")) return;
+        startDrag(ev, chip);
+      });
+    });
+    Array.prototype.forEach.call(els.chips.querySelectorAll("[data-dragname]"), function(btn){
+      btn.addEventListener("keydown", function(ev){
+        var delta = (ev.key==="ArrowLeft"||ev.key==="ArrowUp") ? -1
+                  : (ev.key==="ArrowRight"||ev.key==="ArrowDown") ? 1 : 0;
+        if(!delta) return;
+        ev.preventDefault();
+        moveNameBy(btn.getAttribute("data-dragname"), delta);
+      });
+    });
   }
+
+  /* ===== 名前リストの並び替え（ドラッグ／矢印キー） ===== */
+  var dragState = null;
+  function commitReorder(order){
+    var same = order.length===state.names.length &&
+      order.every(function(n,i){ return n===state.names[i]; });
+    if(same) return false;
+    if(role==="guest"){
+      // ホストの応答を待たずに見た目へ反映し、確定した並びは状態同期でそろう
+      state.names = order.slice();
+      renderNames();
+      dispatch({type:"reorderNames", names:order});
+    } else {
+      var r = dispatch({type:"reorderNames", names:order});
+      if(r===true) toast("名前の順番を変更しました");
+      else renderNames();
+    }
+    return true;
+  }
+  function moveNameBy(name, delta){
+    var i = state.names.indexOf(name);
+    var j = i + delta;
+    if(i<0 || j<0 || j>=state.names.length) return;
+    var order = state.names.slice();
+    order.splice(i,1);
+    order.splice(j,0,name);
+    if(commitReorder(order)){
+      var btn = els.chips.querySelector('[data-dragname="'+CSS.escape(name)+'"]');
+      if(btn) btn.focus();
+    }
+  }
+  function startDrag(ev, chip){
+    if(dragState || state.names.length<2) return;
+    if(ev.pointerType==="mouse" && ev.button!==0) return;
+    if(role!=="host" && role!=="guest" && role!=="local") return;
+    ev.preventDefault();
+    var rect = chip.getBoundingClientRect();
+    var placeholder = document.createElement("span");
+    placeholder.className = "chip chip-placeholder";
+    placeholder.setAttribute("aria-hidden","true");
+    placeholder.style.width = rect.width+"px";
+    placeholder.style.height = rect.height+"px";
+    chip.parentNode.insertBefore(placeholder, chip);
+    chip.classList.add("dragging");
+    chip.style.width = rect.width+"px";
+    chip.style.height = rect.height+"px";
+    chip.style.left = rect.left+"px";
+    chip.style.top = rect.top+"px";
+    document.body.appendChild(chip);
+    dragState = {
+      name: chip.getAttribute("data-chipname"),
+      chip: chip, placeholder: placeholder, pointerId: ev.pointerId,
+      offsetX: ev.clientX-rect.left, offsetY: ev.clientY-rect.top,
+      startX: ev.clientX, startY: ev.clientY, moved:false
+    };
+  }
+  window.addEventListener("pointermove", function(ev){
+    if(!dragState || ev.pointerId!==dragState.pointerId) return;
+    ev.preventDefault();
+    if(Math.abs(ev.clientX-dragState.startX)+Math.abs(ev.clientY-dragState.startY) > 4)
+      dragState.moved = true;
+    dragState.chip.style.left = (ev.clientX-dragState.offsetX)+"px";
+    dragState.chip.style.top = (ev.clientY-dragState.offsetY)+"px";
+    if(ev.clientY < 56) window.scrollBy(0,-12);
+    else if(ev.clientY > window.innerHeight-56) window.scrollBy(0,12);
+    // ポインターの位置から、プレースホルダを入れる場所を決める（行の折り返しに対応）
+    var chips = els.chips.querySelectorAll(".chip:not(.chip-placeholder)");
+    var before = null;
+    for(var i=0;i<chips.length;i++){
+      var r = chips[i].getBoundingClientRect();
+      if(ev.clientY < r.top || (ev.clientY <= r.bottom && ev.clientX < r.left + r.width/2)){
+        before = chips[i];
+        break;
+      }
+    }
+    if(before) els.chips.insertBefore(dragState.placeholder, before);
+    else els.chips.appendChild(dragState.placeholder);
+  }, {passive:false});
+  function finishDrag(ev, commit){
+    if(!dragState || ev.pointerId!==dragState.pointerId) return;
+    var d = dragState;
+    dragState = null;
+    var order = [];
+    Array.prototype.forEach.call(els.chips.children, function(el){
+      if(el===d.placeholder) order.push(d.name);
+      else if(el.getAttribute("data-chipname")) order.push(el.getAttribute("data-chipname"));
+    });
+    els.chips.insertBefore(d.chip, d.placeholder);
+    d.placeholder.remove();
+    d.chip.classList.remove("dragging");
+    d.chip.style.width = d.chip.style.height = d.chip.style.left = d.chip.style.top = "";
+    if(commit && d.moved && commitReorder(order)) return;
+    renderNames(); // 動かさなかった／キャンセル時は元の並びで描き直す
+  }
+  window.addEventListener("pointerup", function(ev){ finishDrag(ev, true); });
+  window.addEventListener("pointercancel", function(ev){ finishDrag(ev, false); });
 
   function renderBowl(){
     var lr = state.lastRoll;
@@ -1142,6 +1294,9 @@
       var sa = a.finished ? a.score : (a.throws>0 ? -5 : -20);
       var sb = b.finished ? b.score : (b.throws>0 ? -5 : -20);
       if(sb!==sa) return sb-sa;
+      // 同点・未確定同士は、名前リストで並べた順に表示する
+      var ia = state.names.indexOf(a.name), ib = state.names.indexOf(b.name);
+      if(ia>=0 && ib>=0 && ia!==ib) return ia-ib;
       return a.name.localeCompare(b.name,"ja");
     });
   }
